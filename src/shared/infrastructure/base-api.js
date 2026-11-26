@@ -1,6 +1,5 @@
 import axios from "axios";
-
-// import {iamInterceptor} from "../../iam/infrastructure/iam.interceptor.js";
+import { iamInterceptor, iamResponseErrorInterceptor } from "../../iam/infrastructure/iam.interceptor.js";
 
 const defaultPlatformApi = import.meta.env.VITE_PROTHIA_PLATFORM_API_URL || import.meta.env.VITE_LEARNING_PLATFORM_API_URL;
 
@@ -26,12 +25,15 @@ export class BaseApi {
         this.#http = axios.create({
             baseURL: baseUrl,
             headers: {
-                'Content-Type': 'application/json',
-                'Access-Control-Allow-Origin': '*'
-            },
+                'Content-Type': 'application/json'
+            }
         });
-        // Add interceptors for request/response if needed
-        // this.#http.interceptors.request.use(iamInterceptor);
+
+        this.#http.interceptors.request.use(iamInterceptor);
+        this.#http.interceptors.response.use(
+            (response) => response,
+            iamResponseErrorInterceptor
+        );
     }
 
     /**
@@ -41,5 +43,4 @@ export class BaseApi {
     get http() {
         return this.#http;
     }
-
 }
