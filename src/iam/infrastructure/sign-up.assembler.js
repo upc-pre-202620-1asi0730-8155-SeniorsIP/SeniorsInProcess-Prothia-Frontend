@@ -1,4 +1,4 @@
-import {SignUpResource} from "./sign-up.resource.js";
+import { SignUpResource } from "./sign-up.resource.js";
 
 /**
  * Maps registration endpoint responses into IAM infrastructure resources.
@@ -11,10 +11,9 @@ export class SignUpAssembler {
      * @returns {SignUpResource|null} Parsed resource when the response is successful; otherwise null.
      */
     static toResourceFromResponse(response) {
-        if (response.status !== 200 && response.status !== 201) {
-            console.error(`${response.status}, ${response.statusText}`);
+        if (!response || (response.status !== 200 && response.status !== 201)) {
             return null;
         }
-        return new SignUpResource(response.data);
+        return new SignUpResource(response.data || {});
     }
 }

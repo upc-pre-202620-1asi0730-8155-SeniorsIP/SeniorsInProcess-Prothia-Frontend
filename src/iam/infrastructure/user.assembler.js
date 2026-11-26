@@ -1,4 +1,4 @@
-import {User} from "../domain/user.entity.js";
+import { User } from "../domain/user.entity.js";
 
 /**
  * Maps IAM infrastructure resources into domain entities.
@@ -11,7 +11,7 @@ export class UserAssembler {
      * @returns {User} User entity.
      */
     static toEntityFromResource(resource) {
-        return new User({...resource});
+        return new User({ ...(resource || {}) });
     }
 
     /**
@@ -19,12 +19,14 @@ export class UserAssembler {
      * @returns {User[]} Collection of user entities.
      */
     static toEntitiesFromResponse(response) {
-        if (response.status !== 200) {
-            console.error(`${response.status}, ${response.statusText}`);
+        if (!response || (response.status !== 200 && response.status !== 201)) {
             return [];
         }
-        let resources = response.data instanceof Array ? response.data : response.data['users'];
+        const data = response.data;
+        const resources = Array.isArray(data)
+            ? data
+            : (Array.isArray(data?.users) ? data.users : []);
 
-        return resources.map(resource => this.toEntityFromResource(resource));
+        return resources.map((resource) => this.toEntityFromResource(resource));
     }
 }
