@@ -1,6 +1,6 @@
-import { createApp } from 'vue'
-import './style.css'
-import App from './app.vue'
+import { createApp } from 'vue';
+import './style.css';
+import App from './app.vue';
 import i18n from "./i18n.js";
 import PrimeVue from 'primevue/config';
 import Material from '@primeuix/themes/material';
@@ -25,6 +25,7 @@ import {
     InputNumber,
     InputText,
     Menu,
+    ProgressBar,
     Rating,
     Row,
     Select,
@@ -37,13 +38,16 @@ import {
 } from "primevue";
 import router from "./router.js";
 import pinia from "./pinia.js";
+import useIamStore from "./iam/application/iam.store.js";
+import { configureHttpAuthHandlers } from "./iam/infrastructure/iam.interceptor.js";
 
 const primeUiLicenseKey = import.meta.env.VITE_PRIME_UI_LICENSE_KEY;
 
-// noinspection JSCheckFunctionSignatures
-createApp(App)
+const app = createApp(App);
+
+app
     .use(i18n)
-    .use(PrimeVue, {theme: { preset: Material}, ripple: true, license: primeUiLicenseKey})
+    .use(PrimeVue, { theme: { preset: Material }, ripple: true, license: primeUiLicenseKey })
     .use(ConfirmationService)
     .use(DialogService)
     .use(ToastService)
@@ -63,6 +67,7 @@ createApp(App)
     .component('pv-input-text',     InputText)
     .component('pv-input-number',   InputNumber)
     .component('pv-menu',           Menu)
+    .component('pv-progress-bar',   ProgressBar)
     .component('pv-rating',         Rating)
     .component('pv-row',            Row)
     .component('pv-drawer',         Drawer)
@@ -71,6 +76,29 @@ createApp(App)
     .component('pv-toolbar',        Toolbar)
     .component('pv-toast',          Toast)
     .directive('tooltip',           Tooltip)
-    .use(router)
-    .use(pinia)
-    .mount('#app')
+    .use(pinia);
+
+const iamStore = useIamStore(pinia);
+iamStore.initializeSession();
+iamStore.registerNavigationHandler((path) => {
+    if (router.currentRoute.value.path !== path) {
+        router.push(path);
+    }
+});
+
+configureHttpAuthHandlers({
+    onUnauthorized: () => {
+        iamStore.signOut(router);
+    },
+    onForbidden: (error) => {
+        const message = error?.userMessage || i18n.global.t('iam.errors.forbidden');
+        app.config.globalProperties.$toast?.add({
+            severity: 'error',
+            summary: i18n.global.t('iam.accessDenied.title'),
+            detail: message,
+            life: 4000
+        });
+    }
+});
+
+app.use(router).mount('#app');
