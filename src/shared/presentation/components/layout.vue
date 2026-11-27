@@ -5,21 +5,29 @@ import { useI18n } from "vue-i18n";
 import SidebarNavigation from "./sidebar-navigation.vue";
 import AppTopbar from "./app-topbar.vue";
 import LanguageSwitcher from "./language-switcher.vue";
-// To import when IAM is implemented:
-// import AuthenticationSection from "../../../iam/presentation/components/authentication-section.vue";
+import useIamStore from "../../../iam/application/iam.store.js";
+import usePatientStore from "../../../patients/application/patient.store.js";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const iamStore = useIamStore();
+const patientStore = usePatientStore();
 
 const menuOpen = ref(false);
 watch(() => route.fullPath, () => { menuOpen.value = false; });
 
 const user = computed(() => ({
-  name: 'Lic. Diego Salazar',
-  role: route.path.includes('subscription') ? 'Administrador de Cuenta' : 'Fisioterapeuta Clínico'
+  name: iamStore.currentFullName || iamStore.currentUsername || t('iam.roles.ClinicalProfessional'),
+  role: t('iam.roles.ClinicalProfessional')
 }));
-const clinic = { name: 'Centro de Rehabilitación Física Lima Sur', plan: 'Anual Activa', active: 24, total: 50 };
+const activePatientsCount = computed(() => patientStore.patients.length);
+const clinic = computed(() => ({
+  name: t('shell.clinic-name'),
+  plan: t('shell.plan-name'),
+  active: activePatientsCount.value,
+  total: 50
+}));
 
 /**
  * Each route can declare its header in `meta`:
@@ -33,21 +41,27 @@ const header = computed(() => {
   if (meta.headerTitle) {
     return {
       title: t(meta.headerTitle),
-      subtitle: meta.headerSubtitle ? t(meta.headerSubtitle, { count: clinic.active }) : ''
+      subtitle: meta.headerSubtitle ? t(meta.headerSubtitle, { count: clinic.value.active }) : ''
     };
   }
   return {
-    title: clinic.name,
-    subtitle: t('shell.subscription-summary', { plan: clinic.plan, active: clinic.active, total: clinic.total })
+    title: clinic.value.name,
+    subtitle: t('shell.subscription-summary', {
+      plan: clinic.value.plan,
+      active: clinic.value.active,
+      total: clinic.value.total
+    })
   };
 });
 const action = computed(() => route.meta.headerAction ?? null);
-const showSignOut = computed(() => route.meta.signOut === true);
+const showSignOut = computed(() => iamStore.isSignedIn || route.meta.signOut === true);
+
+function handleSignOut() {
+  iamStore.signOut(router);
+}
 </script>
 
 <template>
-  <pv-toast/>
-  <pv-confirm-dialog/>
   <div class="shell">
     <div class="shell__sidebar" :class="{ 'shell__sidebar--open': menuOpen }">
       <sidebar-navigation :user="user" @navigate="menuOpen = false"/>
@@ -59,10 +73,8 @@ const showSignOut = computed(() => route.meta.signOut === true);
                   @toggle-menu="menuOpen = !menuOpen">
         <template #actions>
           <language-switcher/>
-          <!-- To add when IAM is implemented -->
-          <!--<authentication-section/>-->
           <pv-button v-if="action" class="cta" icon="pi pi-plus" :label="t(action.label)" @click="router.push(action.to)"/>
-          <pv-button v-if="showSignOut" class="signout" text :label="t('shell.sign-out')" @click="router.push('/')"/>
+          <pv-button v-if="showSignOut" class="signout" text icon="pi pi-sign-out" :label="t('shell.sign-out')" :aria-label="t('shell.sign-out')" @click="handleSignOut"/>
         </template>
       </app-topbar>
       <main class="shell__main">
@@ -115,7 +127,7 @@ const showSignOut = computed(() => route.meta.signOut === true);
   .shell__main { padding: 1.25rem 1rem 2rem; }
 }
 @media (max-width: 640px) {
-  .cta :deep(.p-button-label), .signout { display: none; }
+  .cta :deep(.p-button-label), .signout :deep(.p-button-label) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell__sidebar { transition: none; }
