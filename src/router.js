@@ -131,6 +131,21 @@ export const routes = [
                 children: communicationRoutes
             },
             {
+                path: 'messages',
+                name: 'clinical-messages',
+                component: () => import('./communication/presentation/views/clinical-messages-view.vue'),
+                meta: {
+                    title: 'Mensajes de Pacientes',
+                    headerTitleKey: 'clinicalMessages.headerTitle',
+                    headerSubtitleKey: 'clinicalMessages.headerSubtitle',
+                    headerTitle: 'Mensajes con Pacientes',
+                    headerSubtitle: 'Consultas clínicas enviadas por tus pacientes asignados',
+                    requiresAuth: true,
+                    roles: [ROLES.CLINICAL_PROFESSIONAL],
+                    signOut: true
+                }
+            },
+            {
                 path: 'reports',
                 name: 'reports',
                 meta: { requiresAuth: true, roles: [ROLES.CLINICAL_PROFESSIONAL], signOut: true },

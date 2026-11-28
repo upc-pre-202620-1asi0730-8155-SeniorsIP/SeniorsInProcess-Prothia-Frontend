@@ -8,8 +8,8 @@ const toast = useToast();
 const communicationStore = useCommunicationStore();
 const patientStore = usePatientStore();
 
-const selectedPatientId = ref(1);
-const linkedWorkshop = ref('Ortopedia Avanzada S.A.C. (Ing. Roberto Valdivia)');
+const selectedPatientId = ref(null);
+const linkedWorkshop = ref('Taller Ortopédico Vinculado');
 
 const selectedModules = ref([
   'symmetry',
@@ -17,9 +17,7 @@ const selectedModules = ref([
   'clinical_notes'
 ]);
 
-const technicalNotes = ref(
-    'Paciente Carlos Mendoza presenta leve compensación con inclinación lateral hacia el lado sano a partir del minuto 18 de marcha. Se recomienda revisar el ángulo estático del pilón o eventual recalibración de la flexión del tobillo en el siguiente mantenimiento preventivo.'
-);
+const technicalNotes = ref('');
 
 const patientOptions = computed(() => {
   if (patientStore.patients && patientStore.patients.length > 0) {
@@ -28,36 +26,56 @@ const patientOptions = computed(() => {
       value: p.id
     }));
   }
-  return [
-    { label: 'Carlos Mendoza Arias (DNI 45892104)', value: 1 },
-    { label: 'Roberto Sánchez P. (DNI 40129845)', value: 2 },
-    { label: 'María Vega Castro (DNI 10845921)', value: 3 },
-    { label: 'Jorge Alarcón Ruiz (DNI 72458912)', value: 4 }
-  ];
+  return [];
 });
 
+watch(
+  () => patientStore.patients,
+  (list) => {
+    if (list?.length && !selectedPatientId.value) {
+      selectedPatientId.value = list[0].id;
+    }
+  },
+  { immediate: true }
+);
+
 watch(selectedPatientId, (newId) => {
+  if (!newId) {
+    technicalNotes.value = '';
+    return;
+  }
   const patient = patientStore.getPatientById(newId);
-  if (patient && newId !== 1) {
+  if (patient) {
     technicalNotes.value = `Paciente ${patient.fullName} (${patient.amputation}) presenta nivel de actividad ${patient.kLevel} con prótesis ${patient.prosthesisCode}. Se remiten curvas cinemáticas y simetría bilateral (${patient.symmetry}%) para calibración y revisión técnica.`;
-  } else if (newId === 1) {
-    technicalNotes.value = 'Paciente Carlos Mendoza presenta leve compensación con inclinación lateral hacia el lado sano a partir del minuto 18 de marcha. Se recomienda revisar el ángulo estático del pilón o eventual recalibración de la flexión del tobillo en el siguiente mantenimiento preventivo.';
   }
 });
 
 const isTransmitting = ref(false);
 const transmissions = computed(() => communicationStore.transmissions);
 
-onMounted(() => {
+onMounted(async () => {
   if (!communicationStore.transmissionsLoaded) {
     communicationStore.fetchTransmissions();
   }
   if (!patientStore.patientsLoaded) {
-    patientStore.fetchPatients();
+    await patientStore.fetchPatients();
+  }
+  if (!selectedPatientId.value && patientStore.patients.length > 0) {
+    selectedPatientId.value = patientStore.patients[0].id;
   }
 });
 
 async function handleTransmit() {
+  if (!selectedPatientId.value) {
+    toast.add({
+      severity: 'warn',
+      summary: 'Paciente Requerido',
+      detail: 'Selecciona un paciente antes de transmitir la ficha técnica.',
+      life: 3000
+    });
+    return;
+  }
+
   if (!technicalNotes.value.trim()) {
     toast.add({
       severity: 'warn',
@@ -70,11 +88,12 @@ async function handleTransmit() {
 
   isTransmitting.value = true;
   try {
+    const patient = patientStore.getPatientById(selectedPatientId.value);
     const selectedPatient = patientOptions.value.find(p => p.value === selectedPatientId.value);
     await communicationStore.transmitReport({
       patientId: selectedPatientId.value,
-      patientName: selectedPatient ? selectedPatient.label.split(' (')[0] : 'Carlos Mendoza Arias',
-      patientDni: patientStore.getPatientById(selectedPatientId.value)?.dni || '45892104',
+      patientName: patient?.fullName || selectedPatient?.label.split(' (')[0] || '',
+      patientDni: patient?.dni || '',
       workshopName: linkedWorkshop.value,
       sharedModules: selectedModules.value,
       technicalNotes: technicalNotes.value,
