@@ -10,15 +10,8 @@ const toast = useToast();
 const analyticsStore = useAnalyticsStore();
 const patientStore = usePatientStore();
 
-const selectedPatientId = ref(1);
+const selectedPatientId = ref(null);
 const selectedPeriod = ref('last-month');
-
-const defaultPatientOptions = [
-  { label: 'Carlos Mendoza Arias (Transtibial Der.)', value: 1 },
-  { label: 'Roberto Sánchez P. (Transfemoral Izq.)', value: 2 },
-  { label: 'María Vega Castro (Transtibial Bilateral)', value: 3 },
-  { label: 'Jorge Alarcón Ruiz (Transtibial Izq.)', value: 4 }
-];
 
 const patientOptions = computed(() => {
   if (patientStore.patients && patientStore.patients.length > 0) {
@@ -27,7 +20,7 @@ const patientOptions = computed(() => {
       value: p.id
     }));
   }
-  return defaultPatientOptions;
+  return [];
 });
 
 const periodOptions = ref([
@@ -56,12 +49,14 @@ watch(selectedPeriod, (newPeriod) => {
 function onPatientChange(event) {
   const newId = event?.value ?? selectedPatientId.value;
   analyticsStore.selectPatientReport(newId);
-  toast.add({
-    severity: 'info',
-    summary: 'Expediente Clínico Cargado',
-    detail: `Visualizando reporte y métricas de ${report.value.patientName}`,
-    life: 2500
-  });
+  if (report.value) {
+    toast.add({
+      severity: 'info',
+      summary: 'Expediente Clínico Cargado',
+      detail: `Visualizando reporte y métricas de ${report.value.patientName}`,
+      life: 2500
+    });
+  }
 }
 
 function onPeriodChange(event) {
@@ -81,8 +76,12 @@ onMounted(async () => {
   }
   if (route.query.patientId) {
     selectedPatientId.value = Number(route.query.patientId);
+  } else if (patientStore.patients.length > 0) {
+    selectedPatientId.value = patientStore.patients[0].id;
   }
-  analyticsStore.selectPatientReport(selectedPatientId.value);
+  if (selectedPatientId.value) {
+    analyticsStore.selectPatientReport(selectedPatientId.value);
+  }
 });
 
 watch(() => route.query.patientId, (newId) => {
@@ -93,6 +92,7 @@ watch(() => route.query.patientId, (newId) => {
 });
 
 function handleExportCsv() {
+  if (!report.value) return;
   analyticsStore.exportCsv();
   toast.add({
     severity: 'success',
@@ -103,6 +103,7 @@ function handleExportCsv() {
 }
 
 function handlePrintPdf() {
+  if (!report.value) return;
   toast.add({
     severity: 'info',
     summary: 'Preparando Impresión',
@@ -131,12 +132,14 @@ function handlePrintPdf() {
             label="Exportar CSV"
             icon="pi pi-download"
             outlined
+            :disabled="!report"
             class="btn-export-csv"
             @click="handleExportCsv"
         />
         <pv-button
             label="Imprimir / PDF Clínico"
             icon="pi pi-print"
+            :disabled="!report"
             class="btn-print-pdf"
             @click="handlePrintPdf"
         />
@@ -172,7 +175,7 @@ function handlePrintPdf() {
     </section>
 
     <!-- Official Clinical Report Sheet -->
-    <article class="clinical-sheet">
+    <article v-if="report" class="clinical-sheet">
       <!-- Sheet Header -->
       <header class="sheet-header">
         <div class="clinic-brand">
@@ -268,6 +271,10 @@ function handlePrintPdf() {
         </div>
       </footer>
     </article>
+
+    <section v-else class="filters-card no-print">
+      <p class="m-0 text-secondary">Selecciona un paciente para generar su reporte clínico.</p>
+    </section>
   </div>
 </template>
 

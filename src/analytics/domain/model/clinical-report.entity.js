@@ -27,23 +27,23 @@ export class ClinicalReport {
      */
     constructor({
                     id = 0,
-                    reportCode = 'EXP-CLIN-2026-084',
-                    issueDate = '12/09/2026',
-                    clinicName = 'CENTRO DE REHABILITACIÓN FÍSICA LIMA SUR',
-                    clinicUnit = 'Unidad de Biomecánica y Rehabilitación Protésica • RUC 20608945123',
-                    patientId = 1,
-                    patientName = 'Carlos Mendoza Arias',
-                    dni = '45892104',
-                    age = 38,
-                    diagnosis = 'Transtibial Derecho (K3)',
-                    prosthesisCode = 'PR-2026-TT-084',
-                    evaluationPeriod = 'Último Mes (12/08/2026 - 12/09/2026)',
+                    reportCode = '',
+                    issueDate = new Date().toLocaleDateString('es-PE'),
+                    clinicName = 'Prothia — Portal Clínico',
+                    clinicUnit = '',
+                    patientId = null,
+                    patientName = '',
+                    dni = '',
+                    age = 0,
+                    diagnosis = '',
+                    prosthesisCode = '',
+                    evaluationPeriod = '',
                     summary = '',
                     indicators = [],
                     medicalRecommendation = '',
-                    therapistName = 'Lic. Diego Salazar Mendoza',
-                    therapistRole = 'Tecnólogo Médico - Fisioterapeuta',
-                    therapistRegistry = 'CTMP 14820'
+                    therapistName = '',
+                    therapistRole = 'Fisioterapeuta Clínico',
+                    therapistRegistry = ''
                 } = {}) {
         this.id = id;
         this.reportCode = reportCode;
