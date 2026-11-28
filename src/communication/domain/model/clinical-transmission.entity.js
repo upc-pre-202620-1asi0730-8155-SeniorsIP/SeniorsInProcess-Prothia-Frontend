@@ -20,10 +20,10 @@ export class ClinicalTransmission {
      */
     constructor({
                     id = 0,
-                    patientId = 1,
-                    patientName = 'Carlos Mendoza Arias',
-                    patientDni = '45892104',
-                    workshopName = 'Ortopedia Avanzada S.A.C. (Ing. Roberto Valdivia)',
+                    patientId = null,
+                    patientName = '',
+                    patientDni = '',
+                    workshopName = '',
                     sharedModules = [],
                     technicalNotes = '',
                     status = 'confirmed',

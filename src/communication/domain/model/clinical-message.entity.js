@@ -15,6 +15,7 @@ export class ClinicalMessage {
      * @param {string} [params.timestamp=''] - Formatted timestamp or relative time.
      * @param {boolean} [params.isSystem=false] - Whether this is an automated system notification.
      * @param {'sent'|'delivered'|'read'} [params.status='delivered'] - Delivery status indicator.
+     * @param {?number} [params.patientId=null] - Scoped patient identifier.
      */
     constructor({
                     id = null,
@@ -24,7 +25,8 @@ export class ClinicalMessage {
                     text = '',
                     timestamp = '',
                     isSystem = false,
-                    status = 'delivered'
+                    status = 'delivered',
+                    patientId = null
                 } = {}) {
         this.id = id;
         this.sender = sender;
@@ -34,6 +36,7 @@ export class ClinicalMessage {
         this.timestamp = timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         this.isSystem = Boolean(isSystem);
         this.status = status;
+        this.patientId = patientId ?? null;
     }
 
     /**
