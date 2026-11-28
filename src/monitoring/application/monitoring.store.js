@@ -6,6 +6,7 @@ import {ThresholdAssembler} from "../infrastructure/threshold.assembler.js";
 import {GaitSessionAssembler} from "../infrastructure/gait-session.assembler.js";
 import {ThresholdProfile} from "../domain/model/threshold-profile.entity.js";
 import {GaitSession} from "../domain/model/gait-session.entity.js";
+import useIamStore from "../../iam/application/iam.store.js";
 
 const monitoringApi = new MonitoringApi();
 
@@ -98,12 +99,21 @@ const useMonitoringStore = defineStore('monitoring', () => {
             });
     }
 
-    function recordGaitSession(sessionData) {
+    function recordGaitSession(sessionData = {}) {
+        const iamStore = useIamStore();
+        const resolvedPatientId = sessionData.patientId ?? iamStore.currentPatientId ?? null;
+        if (resolvedPatientId == null || Number(resolvedPatientId) <= 0) {
+            const err = new Error('No patientId linked to current session');
+            errors.value.push(err);
+            return Promise.reject(err);
+        }
+
         const entity = new GaitSession({
             id: Date.now(),
-            ...sessionData
+            ...sessionData,
+            patientId: Number(resolvedPatientId)
         });
-        return monitoringApi.createGaitSession({ ...entity, patientId: sessionData.patientId || 1 })
+        return monitoringApi.createGaitSession({ ...entity, patientId: Number(resolvedPatientId) })
             .then(response => {
                 const created = GaitSessionAssembler.toEntityFromResource(response.data);
                 gaitSessions.value.unshift(created);
@@ -111,9 +121,18 @@ const useMonitoringStore = defineStore('monitoring', () => {
             })
             .catch(error => {
                 errors.value.push(error);
-                gaitSessions.value.unshift(entity);
-                return entity;
+                throw error;
             });
+    }
+
+    function reset() {
+        alerts.value = [];
+        thresholdProfiles.value = [];
+        gaitSessions.value = [];
+        errors.value = [];
+        alertsLoaded.value = false;
+        thresholdsLoaded.value = false;
+        gaitSessionsLoaded.value = false;
     }
 
     return {
@@ -131,7 +150,8 @@ const useMonitoringStore = defineStore('monitoring', () => {
         resolveAlert,
         getThresholdProfileByPatientId,
         saveThresholdProfile,
-        recordGaitSession
+        recordGaitSession,
+        reset
     };
 });
 

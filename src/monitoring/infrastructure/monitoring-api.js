@@ -30,7 +30,7 @@ export class MonitoringApi extends BaseApi {
     }
 
     resolveAlert(id) {
-        return this.http.put(`${alertsEndpointPath}/${id}/resolve`);
+        return this.http.put(`${alertsEndpointPath}/${id}/resolutions`);
     }
 
     getThresholdProfiles() {
