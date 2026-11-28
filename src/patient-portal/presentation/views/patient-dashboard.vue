@@ -83,11 +83,11 @@ function toggleExercise(ex) {
           </div>
           <div>
             <span class="ov-label">Taller Responsable</span>
-            <strong class="ov-val">Ortopedia Técnica Avanzada S.A.C.</strong>
+            <strong class="ov-val">Taller Ortopédico Vinculado</strong>
           </div>
           <div>
             <span class="ov-label">Clínica de Rehabilitación</span>
-            <strong class="ov-val">Centro de Rehabilitación Física Lima Sur</strong>
+            <strong class="ov-val">Portal Clínico Prothia</strong>
           </div>
         </div>
       </div>
@@ -95,8 +95,8 @@ function toggleExercise(ex) {
 
     <!-- Today's Exercise Plan -->
     <section-card
-        title="Plan de Rehabilitación Domiciliaria Vigente (Fase 2)"
-        subtitle="Prescrito por Lic. Diego Salazar • Registra tus ejercicios diarios"
+        title="Plan de Rehabilitación Domiciliaria Vigente"
+        subtitle="Prescrito por tu equipo clínico • Registra tus ejercicios diarios"
     >
       <div class="exercises-list">
         <article
