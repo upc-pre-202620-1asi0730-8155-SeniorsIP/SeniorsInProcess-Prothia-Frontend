@@ -59,6 +59,9 @@ export const useBillingStore = defineStore('billing', () => {
      * @returns {Promise<void>}
      */
     async function upgradeQuota(newCapacity = 100) {
+        if (!subscription.value) {
+            subscription.value = new ClinicSubscription();
+        }
         subscription.value.totalQuota = newCapacity;
         try {
             const payload = ClinicSubscriptionAssembler.toResourceFromEntity(subscription.value);
@@ -74,6 +77,9 @@ export const useBillingStore = defineStore('billing', () => {
      * @returns {Promise<void>}
      */
     async function updatePaymentMethod(paymentMethod) {
+        if (!subscription.value) {
+            subscription.value = new ClinicSubscription();
+        }
         subscription.value.paymentMethod = paymentMethod;
         try {
             const payload = ClinicSubscriptionAssembler.toResourceFromEntity(subscription.value);
@@ -81,6 +87,17 @@ export const useBillingStore = defineStore('billing', () => {
         } catch (error) {
             errors.value.push(error);
         }
+    }
+
+    /**
+     * Resets cached billing subscription and invoice state on session change.
+     */
+    function reset() {
+        subscription.value = null;
+        invoices.value = [];
+        subscriptionLoaded.value = false;
+        invoicesLoaded.value = false;
+        errors.value = [];
     }
 
     return {
@@ -92,7 +109,8 @@ export const useBillingStore = defineStore('billing', () => {
         fetchSubscription,
         fetchInvoices,
         upgradeQuota,
-        updatePaymentMethod
+        updatePaymentMethod,
+        reset
     };
 });
 

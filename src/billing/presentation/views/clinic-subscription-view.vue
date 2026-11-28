@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useBillingStore } from "../../application/billing.store.js";
+import { ClinicSubscription } from "../../domain/model/clinic-subscription.entity.js";
 
 const toast = useToast();
 const billingStore = useBillingStore();
@@ -11,7 +12,7 @@ const showCardDialog = ref(false);
 const newCardNumber = ref('');
 const newCardExpiry = ref('');
 
-const sub = computed(() => billingStore.subscription);
+const sub = computed(() => billingStore.subscription || new ClinicSubscription());
 const invoices = computed(() => billingStore.invoices);
 
 onMounted(() => {
