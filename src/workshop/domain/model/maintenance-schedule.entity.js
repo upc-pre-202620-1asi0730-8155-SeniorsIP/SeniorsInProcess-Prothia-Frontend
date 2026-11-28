@@ -21,7 +21,7 @@ export class MaintenanceSchedule {
                     patientName = '',
                     scheduledDate = '',
                     interventionType = '',
-                    technicianName = 'Ing. Roberto Valdivia',
+                    technicianName = '',
                     status = 'scheduled',
                     notes = ''
                 } = {}) {

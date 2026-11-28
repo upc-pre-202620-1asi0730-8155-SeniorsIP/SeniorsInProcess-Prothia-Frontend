@@ -40,7 +40,7 @@ export class WorkshopApi extends BaseApi {
     }
 
     associateProsthesis(id, patientName, clinicName) {
-        return this.http.put(`${prosthesesEndpointPath}/${id}/associate`, { patientName, clinicName });
+        return this.http.put(`${prosthesesEndpointPath}/${id}/associations`, { patientName, clinicName });
     }
 
     getMechanicalAlerts() {
@@ -48,7 +48,7 @@ export class WorkshopApi extends BaseApi {
     }
 
     resolveMechanicalAlert(id) {
-        return this.http.put(`${mechanicalAlertsEndpointPath}/${id}/resolve`);
+        return this.http.put(`${mechanicalAlertsEndpointPath}/${id}/resolutions`);
     }
 
     getMaintenances() {
@@ -64,6 +64,6 @@ export class WorkshopApi extends BaseApi {
     }
 
     completeMaintenance(id, notes) {
-        return this.http.put(`${maintenancesEndpointPath}/${id}/complete`, { notes: notes || '' });
+        return this.http.put(`${maintenancesEndpointPath}/${id}/completions`, { notes: notes || '' });
     }
 }

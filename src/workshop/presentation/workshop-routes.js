@@ -3,7 +3,6 @@ const fleetInventory = () => import('./views/fleet-inventory.vue');
 const preventiveMaintenance = () => import('./views/preventive-maintenance-view.vue');
 const fatigueAlerts = () => import('./views/fatigue-alerts-view.vue');
 const clinicsView = () => import('./views/clinics-view.vue');
-const softwareLicense = () => import('./views/software-license-view.vue');
 
 const workshopRoutes = [
     {
@@ -88,21 +87,6 @@ const workshopRoutes = [
             headerSubtitleKey: 'technician.headers.clinics-subtitle',
             headerTitle: 'Fichas Clínicas Compartidas',
             headerSubtitle: 'Informes autorizados por fisioterapeutas para coordinar calibraciones mecánicas',
-            headerAction: null,
-            role: 'technician',
-            signOut: true
-        }
-    },
-    {
-        path: 'license',
-        name: 'technician-license',
-        component: softwareLicense,
-        meta: {
-            title: 'Licencia de Software',
-            headerTitleKey: 'technician.headers.license-title',
-            headerSubtitleKey: 'technician.headers.license-subtitle',
-            headerTitle: 'Gestión de Licencia Técnica de Taller',
-            headerSubtitle: 'Monitoreo telemétrico de flota protésica y facturación de licenciamiento',
             headerAction: null,
             role: 'technician',
             signOut: true

@@ -4,40 +4,72 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 import { usePrescriptionStore } from "../../../prescription/application/prescription.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
+import { PatientsApi } from "../../../patients/infrastructure/patients-api.js";
+import { PatientAssembler } from "../../../patients/infrastructure/patient.assembler.js";
 
 const router = useRouter();
 const toast = useToast();
 const { t } = useI18n();
 const prescriptionStore = usePrescriptionStore();
+const iamStore = useIamStore();
+const patientsApi = new PatientsApi();
 
-onMounted(() => {
-  if (!prescriptionStore.prescriptionsLoaded) prescriptionStore.fetchPrescriptions();
+const linkedPatient = ref(null);
+
+onMounted(async () => {
+  if (!prescriptionStore.prescriptionsLoaded) {
+    prescriptionStore.fetchPrescriptions();
+  }
+  if (iamStore.currentPatientId != null) {
+    try {
+      const response = await patientsApi.getPatientById(iamStore.currentPatientId);
+      if (response?.data) {
+        linkedPatient.value = PatientAssembler.toEntityFromResource(response.data);
+      }
+    } catch {
+      linkedPatient.value = null;
+    }
+  }
 });
+
+const patientDisplayName = computed(() =>
+  linkedPatient.value?.fullName || iamStore.currentFullName || iamStore.currentUsername || t('iam.roles.Patient')
+);
+const firstName = computed(() => patientDisplayName.value.split(' ')[0] || patientDisplayName.value);
+
+const nextActivity = computed(() =>
+  prescriptionStore.patientExercises.find(e => !e.isDone) || prescriptionStore.patientExercises[0] || null
+);
 
 const isActivityDone = computed(() => {
-  const target = prescriptionStore.patientExercises.find(e => e.id === 1);
-  return target ? target.isDone : false;
+  return nextActivity.value ? Boolean(nextActivity.value.isDone) : false;
 });
+
+const completedCount = computed(() => prescriptionStore.patientExercises.filter(e => e.isDone).length);
+const totalCount = computed(() => prescriptionStore.patientExercises.length);
+const routinePercent = computed(() => (totalCount.value > 0 ? Math.round((completedCount.value / totalCount.value) * 100) : 0));
 
 const showGuideDialog = ref(false);
 const showTechDetailDialog = ref(false);
 
 const weeklyAdherence = [
-  { day: 'Lun', value: 100, active: true },
-  { day: 'Mar', value: 80, active: true },
-  { day: 'Mié', value: 100, active: true },
-  { day: 'Jue', value: 75, active: true },
-  { day: 'Vie', value: 100, active: true },
-  { day: 'Sáb', value: 75, active: true, isToday: true },
-  { day: 'Dom', value: 0, active: false }
+  { dayKey: 'patient-portal.my-day.days.mon', value: 100, active: true },
+  { dayKey: 'patient-portal.my-day.days.tue', value: 80, active: true },
+  { dayKey: 'patient-portal.my-day.days.wed', value: 100, active: true },
+  { dayKey: 'patient-portal.my-day.days.thu', value: 75, active: true },
+  { dayKey: 'patient-portal.my-day.days.fri', value: 100, active: true },
+  { dayKey: 'patient-portal.my-day.days.sat', value: 75, active: true, isToday: true },
+  { dayKey: 'patient-portal.my-day.days.sun', value: 0, active: false }
 ];
 
 function markActivityDone() {
-  prescriptionStore.markExerciseDone(1, 4);
+  if (!nextActivity.value) return;
+  prescriptionStore.markExerciseDone(nextActivity.value.id, 4);
   toast.add({
     severity: 'success',
-    summary: '¡Actividad Completada!',
-    detail: 'Has completado: Transferencia de Peso Lateral y Apoyo Unipodal. Tu progreso se actualizó.',
+    summary: t('patient-portal.my-day.toast-done-title'),
+    detail: t('patient-portal.my-day.toast-done-detail', { title: nextActivity.value.title }),
     life: 3500
   });
 }
@@ -52,7 +84,7 @@ function startWalkSession() {
     <!-- Greeting & Top Actions -->
     <header class="greeting-header">
       <div class="greeting-text">
-        <h1 class="greeting-title">{{ t('patient-portal.my-day.greeting', { name: 'Carlos' }) }}</h1>
+        <h1 class="greeting-title">{{ t('patient-portal.my-day.greeting', { name: firstName }) }}</h1>
         <p class="greeting-subtitle">
           {{ t('patient-portal.my-day.subtitle') }}
         </p>
@@ -95,40 +127,40 @@ function startWalkSession() {
       <article class="kpi-card">
         <div class="kpi-card__top">
           <span class="kpi-label">{{ t('patient-portal.my-day.symmetry-title') }}</span>
-          <span class="badge-tag badge-tag--green">Óptimo</span>
+          <span class="badge-tag badge-tag--green">{{ t('patient-portal.my-day.symmetry-optimal') }}</span>
         </div>
         <div class="kpi-card__main">
           <span class="kpi-number">91%</span>
-          <span class="kpi-unit">Bilateral</span>
+          <span class="kpi-unit">{{ t('patient-portal.my-day.symmetry-unit') }}</span>
         </div>
-        <p class="kpi-subtext">Distribución: 52% sana / 48% prótesis</p>
+        <p class="kpi-subtext">{{ t('patient-portal.my-day.symmetry-distribution') }}</p>
       </article>
 
       <!-- Card 3: Cadencia -->
       <article class="kpi-card">
         <div class="kpi-card__top">
           <span class="kpi-label">{{ t('patient-portal.my-day.cadence-title') }}</span>
-          <span class="kpi-meta">Ritmo</span>
+          <span class="kpi-meta">{{ t('patient-portal.my-day.cadence-meta') }}</span>
         </div>
         <div class="kpi-card__main">
           <span class="kpi-number">96</span>
-          <span class="kpi-unit">pasos/min</span>
+          <span class="kpi-unit">{{ t('patient-portal.my-day.cadence-unit') }}</span>
         </div>
-        <p class="kpi-subtext kpi-subtext--accent">+4 pasos/min vs. semana previa</p>
+        <p class="kpi-subtext kpi-subtext--accent">{{ t('patient-portal.my-day.cadence-trend') }}</p>
       </article>
 
       <!-- Card 4: Rutina -->
       <article class="kpi-card">
         <div class="kpi-card__top">
           <span class="kpi-label">{{ t('patient-portal.my-day.routine-title') }}</span>
-          <span class="kpi-meta">3/4</span>
+          <span class="kpi-meta">{{ completedCount }}/{{ totalCount }}</span>
         </div>
         <div class="kpi-card__main">
-          <span class="kpi-number">75%</span>
-          <span class="kpi-unit">Completado</span>
+          <span class="kpi-number">{{ routinePercent }}%</span>
+          <span class="kpi-unit">{{ t('patient-portal.my-day.routine-completed') }}</span>
         </div>
         <div class="progress-track">
-          <div class="progress-fill" style="width: 75%;" />
+          <div class="progress-fill" :style="{ width: `${routinePercent}%` }" />
         </div>
       </article>
     </section>
@@ -138,54 +170,59 @@ function startWalkSession() {
       <!-- Activity Card -->
       <article class="prescribed-card">
         <div class="prescribed-card__top">
-          <span class="prescribed-tag">TU SIGUIENTE ACTIVIDAD PRESCRITA</span>
+          <span class="prescribed-tag">{{ t('patient-portal.my-day.next-activity-tag') }}</span>
           <span
               class="badge-pill"
               :class="isActivityDone ? 'badge-pill--done' : 'badge-pill--pending'"
           >
-            {{ isActivityDone ? 'Completado hoy' : 'Pendiente de hoy' }}
+            {{ isActivityDone ? t('patient-portal.my-day.status-done-today') : t('patient-portal.my-day.status-pending-today') }}
           </span>
         </div>
 
-        <h2 class="activity-title">Transferencia de Peso Lateral y Apoyo Unipodal</h2>
-        <p class="activity-desc">
-          Indicado por el Lic. Diego Salazar para fortalecer la musculatura del muñón y mejorar la estabilidad pélvica al momento de descargar el peso sobre la prótesis.
+        <template v-if="nextActivity">
+          <h2 class="activity-title">{{ nextActivity.title }}</h2>
+          <p class="activity-desc">
+            {{ nextActivity.instructions }}
+          </p>
+
+          <!-- 3 Parameters Box -->
+          <div class="params-box">
+            <div v-if="nextActivity.param1" class="param-col">
+              <span class="param-label">{{ t('patient-portal.my-day.param-detail') }}</span>
+              <span class="param-val">{{ nextActivity.param1 }}</span>
+            </div>
+            <div v-if="nextActivity.param2" class="param-col">
+              <span class="param-label">{{ t('patient-portal.my-day.param-target') }}</span>
+              <span class="param-val">{{ nextActivity.param2 }}</span>
+            </div>
+            <div v-if="nextActivity.param3" class="param-col">
+              <span class="param-label">{{ t('patient-portal.my-day.param-rest') }}</span>
+              <span class="param-val">{{ nextActivity.param3 }}</span>
+            </div>
+          </div>
+
+          <!-- Activity Action Buttons -->
+          <div class="activity-actions">
+            <button
+                type="button"
+                class="btn-guide"
+                @click="showGuideDialog = true"
+            >
+              {{ t('patient-portal.my-day.start-guide') }}
+            </button>
+            <button
+                type="button"
+                class="btn-mark-done"
+                :disabled="isActivityDone"
+                @click="markActivityDone"
+            >
+              {{ isActivityDone ? t('patient-portal.my-day.marked-done') : t('patient-portal.my-day.mark-done') }}
+            </button>
+          </div>
+        </template>
+        <p v-else class="activity-desc">
+          {{ t('patient-portal.my-day.no-exercises') }}
         </p>
-
-        <!-- 3 Parameters Box -->
-        <div class="params-box">
-          <div class="param-col">
-            <span class="param-label">SERIES</span>
-            <span class="param-val">3 Series</span>
-          </div>
-          <div class="param-col">
-            <span class="param-label">REPETICIONES</span>
-            <span class="param-val">12 Reps</span>
-          </div>
-          <div class="param-col">
-            <span class="param-label">DESCANSO</span>
-            <span class="param-val">45 seg</span>
-          </div>
-        </div>
-
-        <!-- Activity Action Buttons -->
-        <div class="activity-actions">
-          <button
-              type="button"
-              class="btn-guide"
-              @click="showGuideDialog = true"
-          >
-            Iniciar Guía Interactiva →
-          </button>
-          <button
-              type="button"
-              class="btn-mark-done"
-              :disabled="isActivityDone"
-              @click="markActivityDone"
-          >
-            {{ isActivityDone ? t('patient-portal.my-day.marked-done') : t('patient-portal.my-day.mark-done') }}
-          </button>
-        </div>
       </article>
 
       <!-- Adherence Card -->
@@ -199,7 +236,7 @@ function startWalkSession() {
         <div class="bar-chart-container">
           <div
               v-for="item in weeklyAdherence"
-              :key="item.day"
+              :key="item.dayKey"
               class="bar-column"
           >
             <span v-if="item.value > 0" class="bar-percent">{{ item.value }}%</span>
@@ -212,7 +249,7 @@ function startWalkSession() {
                   :style="{ height: `${item.value}%` }"
               />
             </div>
-            <span class="bar-day">{{ item.day }}</span>
+            <span class="bar-day">{{ t(item.dayKey) }}</span>
           </div>
         </div>
 
@@ -229,16 +266,15 @@ function startWalkSession() {
     <section class="bottom-grid">
       <!-- Therapist Card -->
       <article class="info-card">
-        <div class="avatar-box avatar-box--teal">DS</div>
+        <div class="avatar-box avatar-box--teal">FT</div>
         <div class="info-card__content">
           <span class="info-category">{{ t('patient-portal.my-day.therapist-title') }}</span>
-          <h3 class="info-title">Lic. Diego Salazar Mendoza</h3>
-          <p class="info-meta">Centro de Rehabilitación Jesús María • Reg. CTMP 14820</p>
+          <h3 class="info-title">{{ t('patient-portal.my-day.therapist-team') }}</h3>
+          <p class="info-meta">{{ t('patient-portal.my-day.therapist-meta') }}</p>
           <div class="info-actions">
             <router-link to="/patient/messages" class="action-btn-link">
-              <i class="pi pi-envelope" /> Enviar Consulta
+              <i class="pi pi-envelope" /> {{ t('patient-portal.my-day.send-message') }}
             </router-link>
-            <span class="next-date">Próxima sesión: 18 Sept 2026</span>
           </div>
         </div>
       </article>
@@ -250,17 +286,16 @@ function startWalkSession() {
         </div>
         <div class="info-card__content">
           <span class="info-category">{{ t('patient-portal.my-day.device-title') }}</span>
-          <h3 class="info-title">Prótesis Transtibial Endoesquelética</h3>
-          <p class="info-meta">Fabricada por: Ortopedia Avanzada (Serie: PR-2026-TT-084)</p>
+          <h3 class="info-title">{{ linkedPatient?.amputation || t('patient-portal.my-day.device-assigned') }}</h3>
+          <p class="info-meta">{{ t('patient-portal.my-day.device-serial') }}: {{ linkedPatient?.prosthesisCode || t('patient-portal.my-day.device-unlinked') }}</p>
           <div class="info-actions">
-            <span class="cycles-count">Ciclos: <strong>342,100</strong></span>
-            <span class="status-chip-green">Estado: Excelente</span>
+            <span class="status-chip-green">{{ t('patient-portal.my-day.device-status') }}: {{ linkedPatient?.status || t('patient-portal.my-day.device-active') }}</span>
             <button
                 type="button"
                 class="action-btn-link ml-auto"
                 @click="showTechDetailDialog = true"
             >
-              Detalle Técnico →
+              {{ t('patient-portal.my-day.tech-detail') }}
             </button>
           </div>
         </div>
@@ -271,20 +306,20 @@ function startWalkSession() {
     <pv-dialog
         v-model:visible="showGuideDialog"
         modal
-        header="Guía Interactiva: Transferencia de Peso Lateral"
+        :header="nextActivity ? t('patient-portal.my-day.guide-header-with-title', { title: nextActivity.title }) : t('patient-portal.my-day.guide-header')"
         :style="{ width: '500px' }"
     >
       <div class="guide-dialog-content">
         <ol class="steps-list">
-          <li><strong>Paso 1:</strong> Apóyate suavemente en una barra o mesa firme con ambas manos a la altura de las caderas.</li>
-          <li><strong>Paso 2:</strong> Desplaza lentamente tu centro de gravedad hacia la prótesis derecha durante 5 segundos.</li>
-          <li><strong>Paso 3:</strong> Mantén la mirada al frente sin flexionar la columna lumbar.</li>
-          <li><strong>Paso 4:</strong> Retorna a la posición bipodal equilibrada y descansa 45 segundos.</li>
+          <li><strong>{{ t('patient-portal.my-day.guide-step-1-label') }}</strong> {{ t('patient-portal.my-day.guide-step-1-text') }}</li>
+          <li><strong>{{ t('patient-portal.my-day.guide-step-2-label') }}</strong> {{ t('patient-portal.my-day.guide-step-2-text') }}</li>
+          <li><strong>{{ t('patient-portal.my-day.guide-step-3-label') }}</strong> {{ t('patient-portal.my-day.guide-step-3-text') }}</li>
+          <li><strong>{{ t('patient-portal.my-day.guide-step-4-label') }}</strong> {{ t('patient-portal.my-day.guide-step-4-text') }}</li>
         </ol>
       </div>
       <template #footer>
-        <pv-button label="Cerrar" text @click="showGuideDialog = false" />
-        <pv-button label="Completar Serie" severity="success" @click="() => { showGuideDialog = false; markActivityDone(); }" />
+        <pv-button :label="t('patient-portal.my-day.guide-close')" text @click="showGuideDialog = false" />
+        <pv-button v-if="nextActivity" :label="t('patient-portal.my-day.guide-complete')" severity="success" @click="() => { showGuideDialog = false; markActivityDone(); }" />
       </template>
     </pv-dialog>
 
@@ -292,18 +327,16 @@ function startWalkSession() {
     <pv-dialog
         v-model:visible="showTechDetailDialog"
         modal
-        header="Ficha Técnica: PR-2026-TT-084"
+        :header="t('patient-portal.my-day.tech-header', { code: linkedPatient?.prosthesisCode || t('patient-portal.my-day.tech-default-device') })"
         :style="{ width: '480px' }"
     >
       <div class="tech-dialog-content">
-        <p><strong>Paciente:</strong> Carlos Mendoza Arias (K3)</p>
-        <p><strong>Tipo:</strong> Transtibial Carbono (Vacío Activo Harmony)</p>
-        <p><strong>Pie Protésico:</strong> Pie Dinámico de Carbono Trias</p>
-        <p><strong>Ciclos Telemétricos:</strong> 342,100 / 800,000 (42% vida útil)</p>
-        <p><strong>Última Calibración en Taller:</strong> 15/05/2026</p>
+        <p><strong>{{ t('patient-portal.my-day.tech-patient') }}</strong> {{ patientDisplayName }} <span v-if="linkedPatient?.kLevel">({{ linkedPatient.kLevel }})</span></p>
+        <p><strong>{{ t('patient-portal.my-day.tech-amputation') }}</strong> {{ linkedPatient?.amputation || t('patient-portal.my-day.tech-not-specified') }}</p>
+        <p><strong>{{ t('patient-portal.my-day.tech-code') }}</strong> {{ linkedPatient?.prosthesisCode || t('patient-portal.my-day.tech-not-assigned') }}</p>
       </div>
       <template #footer>
-        <pv-button label="Entendido" severity="info" @click="showTechDetailDialog = false" />
+        <pv-button :label="t('patient-portal.my-day.tech-ack')" severity="info" @click="showTechDetailDialog = false" />
       </template>
     </pv-dialog>
   </div>

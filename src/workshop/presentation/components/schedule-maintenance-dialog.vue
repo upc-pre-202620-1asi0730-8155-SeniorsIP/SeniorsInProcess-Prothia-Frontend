@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 import useWorkshopStore from "../../application/workshop.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 
 const props = defineProps({
   visible: {
@@ -19,11 +20,12 @@ const emit = defineEmits(['update:visible', 'scheduled']);
 const { t } = useI18n();
 const toast = useToast();
 const store = useWorkshopStore();
+const iamStore = useIamStore();
 
-const scheduledDate = ref('07/10/2026');
+const scheduledDate = ref(new Date().toLocaleDateString('es-PE'));
 const interventionType = ref('Recambio urgente de amortiguador hidráulico y revisión de sellos');
-const technicianName = ref('Ing. Roberto Valdivia');
-const notes = ref('Prioridad alta: superar umbral de 800,000 ciclos genera riesgo inminente de fuga hidráulica.');
+const technicianName = ref(iamStore.currentFullName || iamStore.currentUsername || '');
+const notes = ref('');
 
 const interventionOptions = [
   'Recambio urgente de amortiguador hidráulico y revisión de sellos',
@@ -43,7 +45,7 @@ watch(() => props.alert, (newVal) => {
 function handleConfirm() {
   if (!props.alert) return;
 
-  store.scheduleImmediateRevision(props.alert, scheduledDate.value, notes.value).then(() => {
+  store.scheduleImmediateRevision(props.alert, scheduledDate.value, notes.value, technicianName.value).then(() => {
     toast.add({
       severity: 'success',
       summary: 'Revisión Programada',

@@ -3,6 +3,7 @@ import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import useWorkshopStore from "../../application/workshop.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 import LanguageSwitcher from "../../../shared/presentation/components/language-switcher.vue";
 import AvatarInitials from "../../../shared/presentation/components/avatar-initials.vue";
 import RegisterProsthesisDialog from "./register-prosthesis-dialog.vue";
@@ -13,25 +14,26 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const workshopStore = useWorkshopStore();
+const iamStore = useIamStore();
 
 const menuOpen = ref(false);
+const technicianName = computed(() => iamStore.currentFullName || iamStore.currentUsername || t('iam.roles.Technician'));
 
 const technicianMenu = computed(() => [
   { id: 1, label: 'technician.menu.fleet-dashboard', to: '/technician/dashboard', icon: 'pi-th-large', exact: true, badge: 0 },
   { id: 2, label: 'technician.menu.fleet', to: '/technician/fleet', icon: 'pi-box', exact: false, badge: 0 },
   { id: 3, label: 'technician.menu.maintenance', to: '/technician/maintenance', icon: 'pi-calendar', exact: false, badge: workshopStore.stats.scheduledThisWeek, badgeTone: 'teal' },
   { id: 4, label: 'technician.menu.fatigue-alerts', to: '/technician/fatigue-alerts', icon: 'pi-exclamation-triangle', exact: false, badge: workshopStore.stats.fatigueAlertsCount, badgeTone: 'red' },
-  { id: 5, label: 'technician.menu.clinics', to: '/technician/clinics', icon: 'pi-building', exact: false, badge: 0 },
-  { id: 6, label: 'technician.menu.license', to: '/technician/license', icon: 'pi-shield', exact: false, badge: 0 }
+  { id: 5, label: 'technician.menu.clinics', to: '/technician/clinics', icon: 'pi-building', exact: false, badge: 0 }
 ]);
 
 const headerTitle = computed(() => {
   if (route.meta.headerTitleKey) return t(route.meta.headerTitleKey);
-  return route.meta.headerTitle || 'Ortopedia Técnica Avanzada S.A.C.';
+  return route.meta.headerTitle || t('technician.headers.dashboard-title');
 });
 const headerSubtitle = computed(() => {
   if (route.meta.headerSubtitleKey) return t(route.meta.headerSubtitleKey);
-  return route.meta.headerSubtitle || 'Licencia de Taller Activa • 42 prótesis en telemetría de vida útil';
+  return route.meta.headerSubtitle || t('technician.headers.dashboard-subtitle');
 });
 const headerAction = computed(() => {
   if (!route.meta.headerAction) return null;
@@ -50,14 +52,11 @@ function handleActionClick() {
 }
 
 function handleSignOut() {
-  router.push('/');
+  iamStore.signOut(router);
 }
 </script>
 
 <template>
-  <pv-toast />
-  <pv-confirm-dialog />
-
   <div class="shell">
     <!-- Technician Dark Sidebar: ALWAYS intact with full menu & user profile -->
     <div class="shell__sidebar" :class="{ 'shell__sidebar--open': menuOpen }">
@@ -102,11 +101,11 @@ function handleSignOut() {
           </div>
         </nav>
 
-        <!-- User Footer (Ing. Roberto Valdivia with avatar circle) -->
+        <!-- User Footer (Authenticated Technician) -->
         <footer class="sidebar__user">
-          <avatar-initials name="Ing. Roberto Valdivia" tone="navy" :size="38" />
+          <avatar-initials :name="technicianName" tone="navy" :size="38" />
           <div class="sidebar__user-text">
-            <p class="sidebar__user-name">Ing. Roberto Valdivia</p>
+            <p class="sidebar__user-name">{{ technicianName }}</p>
             <p class="sidebar__user-role">{{ t('technician.user-role') }}</p>
           </div>
         </footer>
@@ -146,7 +145,9 @@ function handleSignOut() {
           <pv-button
               class="signout"
               text
+              icon="pi pi-sign-out"
               :label="t('shell.sign-out')"
+              :aria-label="t('shell.sign-out')"
               @click="handleSignOut"
           />
         </div>
@@ -433,7 +434,7 @@ function handleSignOut() {
   .topbar__subtitle {
     display: none;
   }
-  .cta :deep(.p-button-label), .signout {
+  .cta :deep(.p-button-label), .signout :deep(.p-button-label) {
     display: none;
   }
 }
