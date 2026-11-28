@@ -5,12 +5,13 @@
  * @module usePrescriptionStore
  */
 import {defineStore} from "pinia";
-import {ref} from "vue";
+import {computed, ref} from "vue";
 import {PrescriptionApi} from "../infrastructure/prescription-api.js";
 import {ExerciseAssembler} from "../infrastructure/exercise.assembler.js";
 import {PrescriptionAssembler} from "../infrastructure/prescription.assembler.js";
 import {Prescription} from "../domain/model/prescription.entity.js";
 import {useCommunicationStore} from "../../communication/application/communication.store.js";
+import useIamStore from "../../iam/application/iam.store.js";
 
 const prescriptionApi = new PrescriptionApi();
 
@@ -46,72 +47,26 @@ const usePrescriptionStore = defineStore('prescription', () => {
     /** @type {import('vue').Ref<?Prescription>} Plan being edited (a copy, not the stored one). */
     const draft = ref(null);
     /** @type {import('vue').Ref<any[]>} Active rehabilitation exercises for home tracking. */
-    const patientExercises = ref([
-        {
-            id: 1,
-            num: '01',
-            category: 'Equilibrio y Carga',
-            title: 'Transferencia de Peso Lateral y Apoyo Unipodal',
-            instructions: 'De pie junto a una barra de apoyo, descarga gradualmente el 100% de tu peso sobre la prótesis durante 5 segundos antes de retornar a la posición bípeda.',
-            param1: 'Series: 3',
-            param2: 'Repeticiones: 12 por pierna',
-            param3: 'Descanso: 45 segundos',
-            isDone: false,
-            doneTime: null,
-            rpe: null
-        },
-        {
-            id: 2,
-            num: '02',
-            category: 'Fuerza de Gemelo y Muñón',
-            title: 'Elevación de Talón Asistida en Barra',
-            instructions: 'Elevación rítmica del talón del pie contralateral para compensar el brazo de palanca y activar la musculatura del muñón residual.',
-            param1: 'Series realizadas: 3 de 3',
-            param2: 'Esfuerzo percibido: 3/10 (Leve)',
-            param3: null,
-            isDone: true,
-            doneTime: '08:30 AM',
-            rpe: '3/10 (Leve)'
-        },
-        {
-            id: 3,
-            num: '03',
-            category: 'Rango Articular',
-            title: 'Flexo-Extensión de Cadera en Bipedestación',
-            instructions: 'Mantener el torso erguido evitando la lordosis lumbar excesiva al balancear la extremidad protésica hacia adelante.',
-            param1: 'Series realizadas: 4 de 4',
-            param2: 'Esfuerzo percibido: 4/10 (Moderado)',
-            param3: null,
-            isDone: true,
-            doneTime: '10:05 AM',
-            rpe: '4/10 (Moderado)'
-        },
-        {
-            id: 4,
-            num: '04',
-            category: 'Patrón de Marcha',
-            title: 'Caminata en Línea Recta con Biofeedback',
-            instructions: 'Sesión de 15 minutos en pasillo interior con sincronización de sensores inerciales IMU.',
-            param1: 'Duración: 15 min',
-            param2: 'Cadencia media: 96 pasos/min',
-            param3: null,
-            isDone: true,
-            doneTime: '10:45 AM',
-            rpe: 'Cadencia 96 ppm'
-        }
-    ]);
+    const patientExercises = ref([]);
 
     /** @type {import('vue').Ref<Error[]>} */
     const errors = ref([]);
     const exercisesLoaded = ref(false);
     const prescriptionsLoaded = ref(false);
 
+    const activePatientPrescription = computed(() => {
+        const iamStore = useIamStore();
+        const targetPatientId = iamStore.currentPatientId;
+        if (targetPatientId == null) return null;
+        return prescriptions.value.find(p => Number(p.patientId) === Number(targetPatientId)) || null;
+    });
+
     function syncPatientExercisesFromPrescription() {
-        const activePlan = prescriptions.value.find(p => Number(p.patientId) === 1) || prescriptions.value[0];
+        const activePlan = activePatientPrescription.value;
         if (activePlan && activePlan.exercises?.length) {
             const prevMap = new Map(patientExercises.value.map(item => [item.id, item]));
             patientExercises.value = activePlan.exercises.map((ex, idx) => {
-                const exId = Number(ex.exerciseId || ex.id || idx + 1);
+                const exId = Number(ex.exerciseId ?? ex.id ?? idx + 1);
                 const meta = EXERCISE_INSTRUCTIONS_MAP[exId] || {
                     category: 'Rehabilitación Protésica',
                     instructions: 'Ejecuta el movimiento de forma controlada manteniendo la alineación de la pelvis y descarga simétrica.'
@@ -131,6 +86,8 @@ const usePrescriptionStore = defineStore('prescription', () => {
                     rpe: prev ? prev.rpe : null
                 };
             });
+        } else {
+            patientExercises.value = [];
         }
     }
 
@@ -152,10 +109,12 @@ const usePrescriptionStore = defineStore('prescription', () => {
 
             const doneCount = patientExercises.value.filter(e => e.isDone).length;
             const total = patientExercises.value.length;
-            const percentage = Math.round((doneCount / total) * 100);
+            const percentage = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+            const iamStore = useIamStore();
+            const patientLabel = iamStore.currentFullName || iamStore.currentUsername || 'Paciente';
             const commStore = useCommunicationStore();
             commStore.addSystemNotification(
-                `El paciente Carlos Mendoza completó el ejercicio "${target.title}" (Esfuerzo Borg: ${effortScore}/10). Progreso diario: ${doneCount}/${total} (${percentage}%).`
+                `El paciente ${patientLabel} completó el ejercicio "${target.title}" (Esfuerzo Borg: ${effortScore}/10). Progreso diario: ${doneCount}/${total} (${percentage}%).`
             );
         }
     }
@@ -168,6 +127,30 @@ const usePrescriptionStore = defineStore('prescription', () => {
         }).catch(error => {
             errors.value.push(error);
             exercisesLoaded.value = true;
+        });
+    }
+
+    /**
+     * Creates a new exercise in the clinical library catalog.
+     * @param {{ name: string, focus: string[]|string }} payload - Exercise name and focus tags.
+     * @returns {Promise<import('../domain/model/exercise.entity.js').Exercise>} Created exercise entity.
+     */
+    function createExercise({ name, focus }) {
+        const cleanName = String(name ?? '').trim();
+        const cleanFocus = Array.isArray(focus)
+            ? focus.map(item => String(item ?? '').trim()).filter(Boolean)
+            : String(focus ?? '').split(',').map(item => item.trim()).filter(Boolean);
+
+        return prescriptionApi.createExercise({
+            name: cleanName,
+            focus: cleanFocus
+        }).then(response => {
+            const created = ExerciseAssembler.toEntityFromResource(response.data);
+            exercises.value.push(created);
+            return created;
+        }).catch(error => {
+            errors.value.push(error);
+            throw error;
         });
     }
 
@@ -221,7 +204,7 @@ const usePrescriptionStore = defineStore('prescription', () => {
             durationWeeks: Number(draft.value.durationWeeks || 4),
             frequencyPerWeek: Number(draft.value.frequencyPerWeek || 5),
             exercises: (draft.value.exercises || []).map(ex => ({
-                exerciseId: Number(ex.exerciseId || ex.id || 1),
+                exerciseId: Number(ex.exerciseId ?? ex.id),
                 name: String(ex.name || ''),
                 sets: Number(ex.sets || 3),
                 reps: Number(ex.reps || 10),
@@ -254,10 +237,20 @@ const usePrescriptionStore = defineStore('prescription', () => {
         });
     }
 
+    function reset() {
+        exercises.value = [];
+        prescriptions.value = [];
+        draft.value = null;
+        patientExercises.value = [];
+        errors.value = [];
+        exercisesLoaded.value = false;
+        prescriptionsLoaded.value = false;
+    }
+
     return {
         exercises, prescriptions, draft, errors, exercisesLoaded, prescriptionsLoaded,
-        patientExercises, markExerciseDone,
-        fetchExercises, fetchPrescriptions, getPrescriptionByPatientId, selectPatient, saveDraft
+        patientExercises, activePatientPrescription, markExerciseDone,
+        fetchExercises, createExercise, fetchPrescriptions, getPrescriptionByPatientId, selectPatient, saveDraft, reset
     };
 });
 

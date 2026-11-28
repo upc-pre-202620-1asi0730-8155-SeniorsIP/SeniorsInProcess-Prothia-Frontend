@@ -38,7 +38,10 @@ export class CommunicationApi extends BaseApi {
      *
      * @returns {Promise<import('axios').AxiosResponse>} Axios response containing message resources.
      */
-    getMessages() {
+    getMessages(patientId = null) {
+        if (patientId !== null && patientId !== undefined && patientId !== '') {
+            return this.http.get(this.#messagesEndpoint.endpointPath, { params: { patientId } });
+        }
         return this.#messagesEndpoint.getAll();
     }
 

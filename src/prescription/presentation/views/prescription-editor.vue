@@ -17,6 +17,53 @@ const patientId = ref(null);
 const query = ref('');
 const saving = ref(false);
 
+const showNewExerciseDialog = ref(false);
+const newExerciseName = ref('');
+const newExerciseFocus = ref('');
+const creatingExercise = ref(false);
+const exerciseFormError = ref('');
+
+function openNewExerciseDialog() {
+  newExerciseName.value = '';
+  newExerciseFocus.value = '';
+  exerciseFormError.value = '';
+  showNewExerciseDialog.value = true;
+}
+
+async function handleCreateExercise() {
+  if (creatingExercise.value) return;
+  const name = newExerciseName.value.trim();
+  const focusList = newExerciseFocus.value
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean);
+
+  if (!name || !focusList.length) {
+    exerciseFormError.value = t('prescription.new-exercise-validation');
+    return;
+  }
+
+  creatingExercise.value = true;
+  exerciseFormError.value = '';
+  try {
+    const created = await store.createExercise({ name, focus: focusList });
+    showNewExerciseDialog.value = false;
+    toast.add({
+      severity: 'success',
+      summary: t('prescription.new-exercise-saved'),
+      detail: t('prescription.new-exercise-saved-detail', { name: created.name }),
+      life: 3500
+    });
+  } catch (err) {
+    exerciseFormError.value =
+      err?.response?.data?.detail ||
+      err?.userMessage ||
+      t('prescription.new-exercise-error');
+  } finally {
+    creatingExercise.value = false;
+  }
+}
+
 onMounted(() => {
   if (!patientStore.patientsLoaded) patientStore.fetchPatients();
   store.fetchExercises();
@@ -73,8 +120,18 @@ const savePlan = () => {
     <div class="columns">
       <surface-card padding="1.75rem 1.5rem">
         <header class="library__head">
-          <h2 class="title">{{ t('prescription.library') }}</h2>
-          <span class="muted">{{ t('prescription.available', { count: store.exercises.length }) }}</span>
+          <div>
+            <h2 class="title">{{ t('prescription.library') }}</h2>
+            <span class="muted">{{ t('prescription.available', { count: store.exercises.length }) }}</span>
+          </div>
+          <pv-button
+              type="button"
+              class="btn-teal"
+              size="small"
+              icon="pi pi-plus"
+              :label="t('prescription.new-exercise')"
+              @click="openNewExerciseDialog"
+          />
         </header>
         <pv-input-text v-model="query" class="w-full" :placeholder="t('prescription.search-exercise')"
                        :aria-label="t('prescription.search-exercise')"/>
@@ -129,6 +186,54 @@ const savePlan = () => {
         </footer>
       </surface-card>
     </div>
+
+    <pv-dialog
+        v-model:visible="showNewExerciseDialog"
+        modal
+        :header="t('prescription.new-exercise-title')"
+        :style="{ width: '28rem' }"
+    >
+      <form class="new-exercise-form" @submit.prevent="handleCreateExercise">
+        <div class="field">
+          <label for="new-ex-name">{{ t('prescription.new-exercise-name') }}</label>
+          <pv-input-text
+              id="new-ex-name"
+              v-model="newExerciseName"
+              class="w-full"
+              :placeholder="t('prescription.new-exercise-name-placeholder')"
+          />
+        </div>
+        <div class="field">
+          <label for="new-ex-focus">{{ t('prescription.new-exercise-focus') }}</label>
+          <pv-input-text
+              id="new-ex-focus"
+              v-model="newExerciseFocus"
+              class="w-full"
+              :placeholder="t('prescription.new-exercise-focus-placeholder')"
+          />
+          <small class="muted">{{ t('prescription.new-exercise-focus-hint') }}</small>
+        </div>
+        <p v-if="exerciseFormError" class="form-error">{{ exerciseFormError }}</p>
+      </form>
+      <template #footer>
+        <pv-button
+            type="button"
+            severity="secondary"
+            text
+            :label="t('patients.cancel')"
+            :disabled="creatingExercise"
+            @click="showNewExerciseDialog = false"
+        />
+        <pv-button
+            type="button"
+            class="btn-teal"
+            icon="pi pi-check"
+            :label="t('prescription.new-exercise-submit')"
+            :loading="creatingExercise"
+            @click="handleCreateExercise"
+        />
+      </template>
+    </pv-dialog>
   </div>
 </template>
 
@@ -143,7 +248,7 @@ const savePlan = () => {
 
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 1.5rem; align-items: start; }
 
-.library__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.1rem; }
+.library__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
 .library__list { display: flex; flex-direction: column; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .exercise {
   display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
@@ -176,6 +281,9 @@ const savePlan = () => {
   --p-button-primary-hover-background: var(--pt-teal-strong); --p-button-primary-hover-border-color: var(--pt-teal-strong); --p-button-primary-hover-color: #fff;
   font-size: 0.875rem; font-weight: 700;
 }
+
+.new-exercise-form { display: flex; flex-direction: column; gap: 1rem; }
+.form-error { margin: 0; font-size: 0.8125rem; color: var(--pt-red); font-weight: 600; }
 
 @media (max-width: 991px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .plan-item__fields { grid-template-columns: minmax(0, 1fr); } }
