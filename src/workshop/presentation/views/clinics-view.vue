@@ -1,27 +1,44 @@
 ﻿<script setup>
-import { ref } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import useWorkshopStore from "../../application/workshop.store.js";
-import ScheduleMaintenanceDialog from "../components/schedule-maintenance-dialog.vue";
+import { useCommunicationStore } from "../../../communication/application/communication.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 
 const store = useWorkshopStore();
+const communicationStore = useCommunicationStore();
+const iamStore = useIamStore();
 const toast = useToast();
 
 const showCalibrationDialog = ref(false);
-const calibrationDate = ref('20/09/2026');
-const calibrationNotes = ref('Recalibración de flexión de tobillo y corrección de desbalance en ángulo estático del pilón.');
+const selectedTransmission = ref(null);
+const calibrationDate = ref(new Date().toLocaleDateString('es-PE'));
+const calibrationNotes = ref('');
 
-function openCalibrationModal() {
+const transmissions = computed(() => communicationStore.transmissions);
+
+onMounted(() => {
+  if (!communicationStore.transmissionsLoaded) {
+    communicationStore.fetchTransmissions();
+  }
+});
+
+function openCalibrationModal(transmission) {
+  selectedTransmission.value = transmission;
+  calibrationNotes.value = transmission?.technicalNotes || '';
   showCalibrationDialog.value = true;
 }
 
 function confirmCalibration() {
+  if (!selectedTransmission.value) return;
+  const technicianName = iamStore.currentFullName || iamStore.currentUsername || '';
+
   store.createMaintenance({
-    serialNumber: 'PR-2026-TT-084',
-    patientName: 'Carlos Mendoza Arias',
+    serialNumber: selectedTransmission.value.prosthesisCode || '',
+    patientName: selectedTransmission.value.patientName || '',
     scheduledDate: calibrationDate.value,
     interventionType: 'Calibración de ángulo estático y tobillo',
-    technicianName: 'Ing. Roberto Valdivia',
+    technicianName,
     status: 'scheduled',
     notes: calibrationNotes.value
   });
@@ -29,7 +46,7 @@ function confirmCalibration() {
   toast.add({
     severity: 'success',
     summary: 'Cita de Calibración Creada',
-    detail: `Se agendó la calibración solicitada por Lic. Diego Salazar para Carlos Mendoza Arias el ${calibrationDate.value}.`,
+    detail: `Se agendó la calibración para ${selectedTransmission.value.patientName || 'el paciente'} el ${calibrationDate.value}.`,
     life: 4000
   });
 
@@ -39,17 +56,28 @@ function confirmCalibration() {
 
 <template>
   <div class="clinics-report-page">
-    <div class="report-card">
+    <div v-if="transmissions.length === 0" class="report-card">
+      <div class="report-card__header">
+        <h2 class="report-title">Sin fichas clínicas compartidas</h2>
+        <p class="report-doctor">Las transmisiones enviadas desde clínicas aparecerán aquí.</p>
+      </div>
+    </div>
+
+    <div
+        v-for="item in transmissions"
+        :key="item.id"
+        class="report-card"
+    >
       <!-- Top Reception Bar -->
       <div class="report-card__top">
         <div class="top-left">
-          <span class="reception-tag">Recepción: 12/09/2026</span>
-          <span class="emitter-text">Emisor: Centro de Rehabilitación Lima Sur</span>
+          <span class="reception-tag">Recepción: {{ item.createdAt || 'Reciente' }}</span>
+          <span class="emitter-text">Centro: {{ item.workshopName || 'Taller Ortopédico' }}</span>
         </div>
         <button
             type="button"
             class="btn-calibration"
-            @click="openCalibrationModal"
+            @click="openCalibrationModal(item)"
         >
           Crear Cita de Calibración
         </button>
@@ -57,34 +85,16 @@ function confirmCalibration() {
 
       <!-- Main Report Header -->
       <div class="report-card__header">
-        <h2 class="report-title">Informe Clínico: Carlos Mendoza Arias</h2>
-        <p class="report-doctor">Fisioterapeuta emisor: Lic. Diego Salazar Mendoza (CTMP 14820)</p>
+        <h2 class="report-title">Informe Clínico: {{ item.patientName }}</h2>
+        <p v-if="item.patientDni" class="report-doctor">DNI: {{ item.patientDni }}</p>
       </div>
 
       <!-- Callout Box with Therapist Observations -->
       <div class="observations-box">
         <h3 class="observations-title">OBSERVACIONES DEL FISIOTERAPEUTA PARA TALLER:</h3>
         <p class="observations-content">
-          "Paciente Carlos Mendoza presenta leve compensación con inclinación lateral hacia el lado sano a partir del minuto 18 de marcha continua. En sesión presencial de hoy se descarta dolor agudo, pero sospechamos desbalance en el ángulo estático del pilón o eventual recalibración de la flexión del tobillo en el siguiente mantenimiento preventivo."
+          "{{ item.technicalNotes || item.summary }}"
         </p>
-      </div>
-
-      <!-- 3 Metrics KPI Grid -->
-      <div class="kpi-grid">
-        <div class="kpi-box">
-          <span class="kpi-label">SIMETRÍA ACTUAL</span>
-          <span class="kpi-value kpi-value--teal">92.4%</span>
-        </div>
-
-        <div class="kpi-box">
-          <span class="kpi-label">CADENCIA PROMEDIO</span>
-          <span class="kpi-value kpi-value--navy">96 p/min</span>
-        </div>
-
-        <div class="kpi-box">
-          <span class="kpi-label">DESVIACIÓN MÁXIMA</span>
-          <span class="kpi-value kpi-value--amber">+14° Lateral</span>
-        </div>
       </div>
     </div>
 
@@ -95,11 +105,10 @@ function confirmCalibration() {
         header="Crear Cita de Calibración Mecánica"
         :style="{ width: '480px' }"
     >
-      <div class="calibration-dialog-content">
+      <div v-if="selectedTransmission" class="calibration-dialog-content">
         <div class="info-alert">
-          <p><strong>Paciente:</strong> Carlos Mendoza Arias (PR-2026-TT-084)</p>
-          <p><strong>Clínica:</strong> Centro de Rehabilitación Lima Sur</p>
-          <p><strong>Fisioterapeuta:</strong> Lic. Diego Salazar Mendoza</p>
+          <p><strong>Paciente:</strong> {{ selectedTransmission.patientName }}</p>
+          <p v-if="selectedTransmission.workshopName"><strong>Taller:</strong> {{ selectedTransmission.workshopName }}</p>
         </div>
 
         <div class="field">
