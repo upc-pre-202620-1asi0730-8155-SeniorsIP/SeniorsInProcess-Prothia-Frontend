@@ -15,6 +15,7 @@ const selectedExercise = ref(null);
 const effortScore = ref(3);
 
 const exercises = computed(() => prescriptionStore.patientExercises);
+const activePrescription = computed(() => prescriptionStore.activePatientPrescription);
 
 const completedCount = computed(() => {
   return exercises.value.filter(e => e.isDone).length;
@@ -52,12 +53,12 @@ function saveExerciseDone() {
     <header class="plan-card">
       <div class="plan-card__left">
         <div class="plan-meta-row">
-          <span class="plan-phase-tag">PLAN VIGENTE • FASE 2</span>
+          <span class="plan-phase-tag">PLAN VIGENTE • FASE {{ activePrescription?.phaseNumber || 1 }}</span>
           <span class="plan-active-chip">Activo</span>
         </div>
-        <h1 class="plan-title">Fortalecimiento y Adaptación Dinámica</h1>
+        <h1 class="plan-title">{{ activePrescription?.phaseName || 'Plan de Rehabilitación Domiciliaria' }}</h1>
         <p class="plan-subtitle">
-          Prescrito por Lic. Diego Salazar Mendoza • 01/09/2026 al 30/09/2026
+          Duración: {{ activePrescription?.durationWeeks || 4 }} semanas • {{ activePrescription?.frequencyPerWeek || 5 }} días/semana
         </p>
       </div>
 
@@ -77,7 +78,7 @@ function saveExerciseDone() {
     </header>
 
     <!-- Exercises List -->
-    <div class="exercises-container">
+    <div v-if="exercises.length > 0" class="exercises-container">
       <article
           v-for="ex in exercises"
           :key="ex.id"
@@ -136,6 +137,10 @@ function saveExerciseDone() {
           </span>
         </div>
       </article>
+    </div>
+
+    <div v-else class="plan-card">
+      <p class="plan-subtitle">No tienes ejercicios prescritos activos en este momento.</p>
     </div>
 
     <!-- Register Feedback Modal -->

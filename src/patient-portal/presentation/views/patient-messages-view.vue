@@ -2,9 +2,11 @@
 import { ref, onMounted, computed } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useCommunicationStore } from "../../../communication/application/communication.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 
 const toast = useToast();
 const communicationStore = useCommunicationStore();
+const iamStore = useIamStore();
 
 const newMessage = ref('');
 const messages = computed(() => communicationStore.messages);
@@ -19,25 +21,17 @@ async function sendMessage() {
   const text = newMessage.value.trim();
   if (!text) return;
 
-  await communicationStore.sendMessage(text, 'Carlos Mendoza', 'Paciente');
+  const senderName = iamStore.currentFullName || iamStore.currentUsername || 'Paciente';
+  const senderRole = iamStore.currentRole || 'Patient';
+  await communicationStore.sendMessage(text, senderName, senderRole);
   newMessage.value = '';
 
   toast.add({
     severity: 'success',
     summary: 'Mensaje Enviado',
-    detail: 'Tu consulta fue entregada al canal del Lic. Diego Salazar.',
+    detail: 'Tu consulta fue entregada al equipo clínico tratante.',
     life: 3000
   });
-
-  // Simulated auto-reply from therapist specialist
-  setTimeout(() => {
-    communicationStore.sendMessage(
-      'Recibido Carlos, revisaré los registros de telemetría de tu prótesis PR-2026-TT-084 y te responderé en breve.',
-      'Lic. Diego Salazar',
-      'Fisioterapeuta',
-      'therapist'
-    );
-  }, 2500);
 }
 </script>
 
@@ -51,12 +45,12 @@ async function sendMessage() {
           <span class="section-tag">EQUIPO CLÍNICO ASIGNADO</span>
 
           <div class="therapist-profile">
-            <div class="therapist-avatar">DS</div>
+            <div class="therapist-avatar">EC</div>
             <div class="therapist-details">
-              <h3 class="therapist-name">Lic. Diego Salazar M.</h3>
-              <p class="therapist-role">Fisioterapeuta Especialista</p>
+              <h3 class="therapist-name">Equipo Clínico Tratante</h3>
+              <p class="therapist-role">Fisioterapia y Rehabilitación</p>
               <span class="online-indicator">
-                <span class="dot-green" /> Conectado hoy
+                <span class="dot-green" /> Canal Activo
               </span>
             </div>
           </div>
@@ -64,7 +58,7 @@ async function sendMessage() {
           <div class="clinical-meta-list">
             <div class="meta-item">
               <span class="meta-label">INSTITUCIÓN</span>
-              <span class="meta-val">Centro de Rehabilitación Física Lima Sur</span>
+              <span class="meta-val">Portal Clínico Prothia</span>
             </div>
 
             <div class="meta-item">
@@ -93,8 +87,8 @@ async function sendMessage() {
         <!-- Chat Header -->
         <header class="chat-header">
           <div>
-            <h2 class="chat-title">Conversación con Lic. Diego Salazar</h2>
-            <p class="chat-subtitle">Rehabilitación de Prótesis Transtibial • Sesiones Domiciliarias</p>
+            <h2 class="chat-title">Canal de Mensajería Clínica</h2>
+            <p class="chat-subtitle">Rehabilitación Protésica • Sesiones Domiciliarias</p>
           </div>
           <span class="channel-badge">Canal Seguro</span>
         </header>
