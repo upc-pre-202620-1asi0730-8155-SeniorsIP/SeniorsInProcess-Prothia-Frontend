@@ -1,36 +1,57 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import useIamStore from "../../iam/application/iam.store.js";
+import { ROLES } from "../../iam/domain/roles.js";
 
 /**
- * Role Store that manages the active persona/profile key for persistence:
- * - 'technician': Técnico Ortoprotésico
- * - 'therapist': Terapeuta Clínico
- * - 'patient': Paciente Amputado
+ * Legacy compatibility bridge for Role Store.
+ * Delegates active role state to authenticated `useIamStore()` without
+ * defaulting unauthenticated users or persisting unauthenticated `prothia_role`.
  */
 export const useRoleStore = defineStore('role', () => {
-  const currentRole = ref(localStorage.getItem('prothia_role') || 'technician');
-  const showRegisterDialog = ref(false);
+    const iamStore = useIamStore();
+    const showRegisterDialog = ref(false);
 
-  function setRole(roleKey) {
-    currentRole.value = roleKey;
-    localStorage.setItem('prothia_role', roleKey);
-  }
+    const currentRole = computed(() => {
+        switch (iamStore.currentRole) {
+            case ROLES.CLINICAL_PROFESSIONAL:
+                return 'therapist';
+            case ROLES.TECHNICIAN:
+                return 'technician';
+            case ROLES.PATIENT:
+                return 'patient';
+            default:
+                return null;
+        }
+    });
 
-  function openRegisterDialog() {
-    showRegisterDialog.value = true;
-  }
+    /**
+     * @deprecated Role switching is governed exclusively by JWT authentication via `useIamStore`.
+     */
+    function setRole() {
+        // Intentionally a no-op to prevent unauthenticated client-side role elevation.
+    }
 
-  function closeRegisterDialog() {
-    showRegisterDialog.value = false;
-  }
+    function openRegisterDialog() {
+        showRegisterDialog.value = true;
+    }
 
-  return {
-    currentRole,
-    showRegisterDialog,
-    setRole,
-    openRegisterDialog,
-    closeRegisterDialog
-  };
+    function closeRegisterDialog() {
+        showRegisterDialog.value = false;
+    }
+
+    function reset() {
+        showRegisterDialog.value = false;
+    }
+
+    return {
+        currentRole,
+        showRegisterDialog,
+        setRole,
+        openRegisterDialog,
+        closeRegisterDialog,
+        reset
+    };
 });
 
 export default useRoleStore;

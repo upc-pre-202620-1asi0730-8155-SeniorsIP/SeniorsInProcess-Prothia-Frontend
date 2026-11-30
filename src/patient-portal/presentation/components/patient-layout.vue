@@ -3,33 +3,37 @@ import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import LanguageSwitcher from "../../../shared/presentation/components/language-switcher.vue";
+import AvatarInitials from "../../../shared/presentation/components/avatar-initials.vue";
+import useIamStore from "../../../iam/application/iam.store.js";
+import { useCommunicationStore } from "../../../communication/application/communication.store.js";
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const iamStore = useIamStore();
+const communicationStore = useCommunicationStore();
 
-const patientNavItems = [
+const patientName = computed(() => iamStore.currentFullName || iamStore.currentUsername || t('iam.roles.Patient'));
+
+const patientNavItems = computed(() => [
   { id: 1, labelKey: 'patient-portal.nav.my-day', to: '/patient/my-day', icon: null },
   { id: 2, labelKey: 'patient-portal.nav.live-telemetry', to: '/patient/live-telemetry', icon: 'dot' },
   { id: 3, labelKey: 'patient-portal.nav.gait-history', to: '/patient/gait-history', icon: null },
   { id: 4, labelKey: 'patient-portal.nav.exercises', to: '/patient/exercises', icon: null },
-  { id: 5, labelKey: 'patient-portal.nav.messages', to: '/patient/messages', icon: null, badge: 1 }
-];
+  { id: 5, labelKey: 'patient-portal.nav.messages', to: '/patient/messages', icon: null, badge: communicationStore.messagesCount || 0 }
+]);
 
 const isLiveTelemetryRoute = computed(() => {
   return route.path.includes('/patient/live-telemetry');
 });
 
 function handleSignOut() {
-  router.push('/');
+  iamStore.signOut(router);
 }
 </script>
 
 <template>
-  <pv-toast />
-  <pv-confirm-dialog />
-
-  <div class="patient-shell" :class="{ 'patient-shell--dark': isLiveTelemetryRoute }">
+  <div class="patient-shell">
     <!-- Horizontal Top Navigation Bar (matching screenshots) -->
     <header class="patient-navbar">
       <!-- Brand & Role Tag -->
@@ -44,7 +48,7 @@ function handleSignOut() {
       </div>
 
       <!-- Center Navigation Links -->
-      <nav class="navbar-center" aria-label="Navegación del Paciente">
+      <nav class="navbar-center" :aria-label="t('patient-portal.nav-aria')">
         <router-link
             v-for="item in patientNavItems"
             :key="item.id"
@@ -78,9 +82,9 @@ function handleSignOut() {
 
         <!-- User Profile Pill -->
         <div class="user-profile">
-          <span class="avatar-circle">CM</span>
+          <avatar-initials :name="patientName" tone="teal" :size="32" />
           <div class="user-text">
-            <span class="user-name">Carlos Mendoza</span>
+            <span class="user-name">{{ patientName }}</span>
             <span class="user-desc">{{ t('patient-portal.user-role') }}</span>
           </div>
         </div>
@@ -90,6 +94,7 @@ function handleSignOut() {
             type="button"
             class="btn-signout"
             :title="t('patient-portal.signout-tooltip')"
+            :aria-label="t('shell.sign-out')"
             @click="handleSignOut"
         >
           <i class="pi pi-sign-out" />
@@ -98,13 +103,13 @@ function handleSignOut() {
     </header>
 
     <!-- Main Content View Area -->
-    <main class="patient-content" :class="{ 'patient-content--dark': isLiveTelemetryRoute }">
+    <main class="patient-content">
       <router-view />
     </main>
 
     <!-- Footer -->
-    <footer v-if="!isLiveTelemetryRoute" class="patient-footer">
-      <p>Prothia © 2026 • Plataforma de Telemetría Biomecánica y Rehabilitación • SeniorsInProcess UPC</p>
+    <footer class="patient-footer">
+      <p>{{ t('patient-portal.footer') }}</p>
     </footer>
   </div>
 </template>
@@ -128,7 +133,8 @@ function handleSignOut() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 2rem;
+  padding: 0 1.25rem;
+  min-height: 64px;
   height: 64px;
   background: #071c2f;
   color: #ffffff;
@@ -136,13 +142,13 @@ function handleSignOut() {
   position: sticky;
   top: 0;
   z-index: 50;
-  gap: 1.5rem;
+  gap: 0.75rem;
 }
 
 .navbar-left {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.6rem;
   flex-shrink: 0;
 }
 
@@ -195,22 +201,26 @@ function handleSignOut() {
 .navbar-center {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0.25rem;
   overflow-x: auto;
 }
 
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.9rem;
+  gap: 0.35rem;
+  padding: 0.4rem 0.68rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   font-weight: 600;
   color: #cbd5e1;
   text-decoration: none;
   transition: all 0.15s ease;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-tab:hover {
@@ -251,20 +261,20 @@ function handleSignOut() {
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.65rem;
   flex-shrink: 0;
 }
 
 .sensor-pill {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   background: rgba(15, 118, 110, 0.2);
   border: 1px solid rgba(20, 184, 166, 0.35);
   color: #5eead4;
-  font-size: 0.75rem;
+  font-size: 0.71875rem;
   font-weight: 600;
-  padding: 0.35rem 0.75rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -276,7 +286,7 @@ function handleSignOut() {
 .user-profile {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .avatar-circle {
@@ -295,6 +305,7 @@ function handleSignOut() {
 .user-text {
   display: flex;
   flex-direction: column;
+  max-width: 140px;
 }
 
 .user-name {
@@ -302,11 +313,17 @@ function handleSignOut() {
   font-weight: 700;
   color: #ffffff;
   line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-desc {
   font-size: 0.65625rem;
   color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn-signout {
@@ -356,6 +373,26 @@ function handleSignOut() {
   margin: 0;
 }
 
+@media (max-width: 1200px) {
+  .patient-navbar {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    padding: 0.65rem 1.25rem;
+    gap: 0.6rem 1rem;
+  }
+  .navbar-center {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
 @media (max-width: 1100px) {
   .user-text {
     display: none;
@@ -367,10 +404,30 @@ function handleSignOut() {
     display: none;
   }
   .patient-navbar {
-    padding: 0 1rem;
+    padding: 0.6rem 1rem;
   }
   .patient-content {
     padding: 1.25rem 1rem 2rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .role-pill {
+    display: none;
+  }
+  .patient-navbar {
+    gap: 0.5rem 0.75rem;
+  }
+  .navbar-center {
+    min-width: 0;
+    gap: 0.35rem;
+  }
+  .nav-tab {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.75rem;
+  }
+  .navbar-right {
+    gap: 0.5rem;
   }
 }
 </style>

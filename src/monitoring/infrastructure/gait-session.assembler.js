@@ -39,6 +39,7 @@ export class GaitSessionAssembler {
 
             return new GaitSession({
                 id: resource.id,
+                patientId: resource.patientId ?? null,
                 datetime: resource.datetime || formatRecordedAt(resource.recordedAt),
                 duration: `${resource.durationMinutes ?? 1} min`,
                 steps: Number(resource.steps ?? 0).toLocaleString('en-US'),
@@ -53,6 +54,7 @@ export class GaitSessionAssembler {
 
         return new GaitSession({
             id: resource.id,
+            patientId: resource.patientId ?? null,
             datetime: resource.datetime,
             duration: resource.duration,
             steps: resource.steps,
@@ -79,7 +81,7 @@ export class GaitSessionAssembler {
             return Number.isNaN(parsed) ? fallback : parsed;
         };
         return {
-            patientId: Number(entity.patientId || 1),
+            patientId: entity.patientId != null ? Number(entity.patientId) : null,
             durationMinutes: Math.max(1, parseNum(entity.duration, 1)),
             steps: parseNum(entity.steps, 0),
             cadence: parseNum(entity.cadence, 90),

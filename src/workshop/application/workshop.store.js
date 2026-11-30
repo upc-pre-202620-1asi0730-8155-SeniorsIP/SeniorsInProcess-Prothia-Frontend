@@ -6,6 +6,7 @@ import { MaintenanceSchedule } from "../domain/model/maintenance-schedule.entity
 import { ProsthesisAssembler } from "../infrastructure/prosthesis.assembler.js";
 import { MechanicalAlertAssembler } from "../infrastructure/mechanical-alert.assembler.js";
 import { MaintenanceScheduleAssembler } from "../infrastructure/maintenance-schedule.assembler.js";
+import useIamStore from "../../iam/application/iam.store.js";
 
 const workshopApi = new WorkshopApi();
 
@@ -118,12 +119,14 @@ export const useWorkshopStore = defineStore('workshop', () => {
     }
 
     function createMaintenance(data) {
+        const iamStore = useIamStore();
+        const fallbackTechnician = iamStore.currentFullName || iamStore.currentUsername || '';
         const payload = {
-            serialNumber: data.serialNumber || 'PR-2026-TT-084',
-            patientName: data.patientName || 'Carlos Mendoza Arias',
+            serialNumber: data.serialNumber || '',
+            patientName: data.patientName || '',
             scheduledDate: data.scheduledDate || new Date().toLocaleDateString('es-PE'),
             interventionType: data.interventionType || 'Mantenimiento Preventivo',
-            technicianName: data.technicianName || 'Ing. Roberto Valdivia',
+            technicianName: data.technicianName || fallbackTechnician,
             status: 'scheduled',
             notes: data.notes || ''
         };
@@ -142,13 +145,15 @@ export const useWorkshopStore = defineStore('workshop', () => {
             });
     }
 
-    function scheduleImmediateRevision(alertItem, date, notes) {
+    function scheduleImmediateRevision(alertItem, date, notes, technicianName = '') {
+        const iamStore = useIamStore();
+        const resolvedTechnician = technicianName || iamStore.currentFullName || iamStore.currentUsername || '';
         const payload = {
             serialNumber: alertItem.serialNumber,
             patientName: alertItem.patientName,
             scheduledDate: date || new Date().toLocaleDateString('es-PE'),
             interventionType: `Revisión inmediata: ${alertItem.component}`,
-            technicianName: 'Ing. Roberto Valdivia',
+            technicianName: resolvedTechnician,
             status: 'scheduled',
             notes: notes || alertItem.description
         };
@@ -209,6 +214,19 @@ export const useWorkshopStore = defineStore('workshop', () => {
         showScheduleDialog.value = true;
     }
 
+    function reset() {
+        prostheses.value = [];
+        mechanicalAlerts.value = [];
+        maintenances.value = [];
+        loaded.value = false;
+        errors.value = [];
+        activeProsthesisForDetail.value = null;
+        showDetailDialog.value = false;
+        activeAlertForSchedule.value = null;
+        showScheduleDialog.value = false;
+        showRegisterProsthesisDialog.value = false;
+    }
+
     return {
         prostheses,
         mechanicalAlerts,
@@ -230,7 +248,8 @@ export const useWorkshopStore = defineStore('workshop', () => {
         scheduleImmediateRevision,
         completeMaintenance,
         openProsthesisDetail,
-        openScheduleForAlert
+        openScheduleForAlert,
+        reset
     };
 });
 

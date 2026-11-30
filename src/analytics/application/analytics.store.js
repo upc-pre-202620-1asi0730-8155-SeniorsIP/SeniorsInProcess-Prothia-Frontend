@@ -4,6 +4,7 @@ import { AnalyticsApi } from "../infrastructure/analytics-api.js";
 import { ClinicalReportAssembler } from "../infrastructure/clinical-report.assembler.js";
 import { ClinicalReport } from "../domain/model/clinical-report.entity.js";
 import { usePatientStore } from "../../patients/application/patient.store.js";
+import useIamStore from "../../iam/application/iam.store.js";
 
 const analyticsApi = new AnalyticsApi();
 
@@ -16,8 +17,8 @@ const analyticsApi = new AnalyticsApi();
 export const useAnalyticsStore = defineStore('analytics', () => {
     /** @type {import('vue').Ref<ClinicalReport[]>} */
     const reports = ref([]);
-    /** @type {import('vue').Ref<ClinicalReport>} */
-    const activeReport = ref(new ClinicalReport());
+    /** @type {import('vue').Ref<ClinicalReport|null>} */
+    const activeReport = ref(null);
     const reportsLoaded = ref(false);
     const errors = ref([]);
 
@@ -29,37 +30,50 @@ export const useAnalyticsStore = defineStore('analytics', () => {
         try {
             const response = await analyticsApi.getReports();
             reports.value = ClinicalReportAssembler.toEntitiesFromResponse(response);
-            if (reports.value.length > 0) {
+            if (reports.value.length > 0 && !activeReport.value) {
                 activeReport.value = reports.value[0];
             }
             reportsLoaded.value = true;
         } catch (error) {
             errors.value.push(error);
+            reportsLoaded.value = true;
         }
     }
 
     /**
      * Sets the active report based on selected patient identifier.
-     * @param {number|string} patientId - Patient identifier.
+     * @param {number|string|null} patientId - Patient identifier.
      */
     function selectPatientReport(patientId) {
+        if (patientId === null || patientId === undefined || patientId === '') {
+            activeReport.value = null;
+            return;
+        }
         const idNum = Number(patientId);
+        if (Number.isNaN(idNum) || idNum <= 0) {
+            activeReport.value = null;
+            return;
+        }
+
         const found = reports.value.find(r => Number(r.patientId) === idNum);
         if (found) {
             activeReport.value = found;
         } else {
             const patientStore = usePatientStore();
+            const iamStore = useIamStore();
             const patient = patientStore.getPatientById(idNum);
+            const therapistName = iamStore.currentFullName || iamStore.currentUsername || '';
             const newReport = new ClinicalReport({
                 id: idNum,
                 patientId: idNum,
                 reportCode: `EXP-CLIN-2026-08${idNum}`,
                 issueDate: new Date().toLocaleDateString('es-PE'),
                 patientName: patient?.fullName || `Paciente #${idNum}`,
-                dni: patient?.dni || '00000000',
-                age: patient?.age || 40,
-                diagnosis: patient ? `${patient.amputation} (${patient.kLevel})` : 'Transtibial (K3)',
-                prosthesisCode: patient?.prosthesisCode || 'PR-2026-TT-000',
+                dni: patient?.dni || '',
+                age: patient?.age || 0,
+                diagnosis: patient ? `${patient.amputation} (${patient.kLevel})` : '',
+                prosthesisCode: patient?.prosthesisCode || '',
+                therapistName,
                 summary: `Sesión de reporte clínico dinámico para ${patient?.fullName || `el paciente #${idNum}`}. Registro de marcha en proceso de estabilización.`,
                 indicators: [
                     { name: 'Cadencia Media de Paso', value: '96 pasos/min', normalRange: '90 - 105 pasos/min', evaluation: 'Normal / Fluido', status: 'normal' },
@@ -87,6 +101,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
      * @param {ClinicalReport} [report] - Optional report to export, defaults to activeReport.
      */
     function exportCsv(report = activeReport.value) {
+        if (!report) return;
         const csvContent = report.toCsvData();
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
@@ -106,6 +121,13 @@ export const useAnalyticsStore = defineStore('analytics', () => {
         window.print();
     }
 
+    function reset() {
+        reports.value = [];
+        activeReport.value = null;
+        reportsLoaded.value = false;
+        errors.value = [];
+    }
+
     return {
         reports,
         activeReport,
@@ -114,7 +136,8 @@ export const useAnalyticsStore = defineStore('analytics', () => {
         fetchReports,
         selectPatientReport,
         exportCsv,
-        triggerPrint
+        triggerPrint,
+        reset
     };
 });
 

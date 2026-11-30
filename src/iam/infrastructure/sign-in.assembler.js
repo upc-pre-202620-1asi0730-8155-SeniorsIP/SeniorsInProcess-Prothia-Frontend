@@ -1,4 +1,4 @@
-import {SignInResource} from "./sign-in.resource.js";
+import { SignInResource } from "./sign-in.resource.js";
 
 /**
  * Maps authentication endpoint responses into IAM infrastructure resources.
@@ -11,9 +11,10 @@ export class SignInAssembler {
      * @returns {SignInResource|null} Parsed resource when the response is successful; otherwise null.
      */
     static toResourceFromResponse(response) {
-        console.log(response);
-        if (response.status !== 200) {
-            console.error(`${response.status}, ${response.statusText}`);
+        if (!response || (response.status !== 200 && response.status !== 201)) {
+            return null;
+        }
+        if (!response.data || typeof response.data !== 'object') {
             return null;
         }
         return new SignInResource(response.data);

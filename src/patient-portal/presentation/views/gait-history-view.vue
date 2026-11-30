@@ -123,7 +123,7 @@ function openSessionDetail(session) {
     <section class="sessions-card">
       <div class="sessions-card__header">
         <h2 class="sessions-title">Detalle de Sesiones de Marcha Recientes</h2>
-        <span class="sessions-count">Mostrando 5 de 24 sesiones</span>
+        <span class="sessions-count">Mostrando {{ sessions.length }} sesiones</span>
       </div>
 
       <div class="table-container">

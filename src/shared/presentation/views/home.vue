@@ -42,25 +42,26 @@ const alerts = computed(() => {
     patient: a.patientName,
     tag: `${a.deviationType} (${a.recordedValue})`,
     when: new Date(a.occurredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    message: `Desviación detectada respecto al umbral basal de calibración (${a.threshold}).`,
+    message: t('dashboard.alerts.deviation-message', { threshold: a.threshold }),
     severity: a.severity === 'critical' ? 'danger' : 'warning'
   }));
 });
 
-const monitoredCount = computed(() => patientStore.patients.length || 24);
+const monitoredCount = computed(() => patientStore.patients.length);
 const pendingAlertsCount = computed(() => monitoringStore.pendingCount);
 const averageAdherence = computed(() => {
-  if (!patientStore.patients.length) return '87.4%';
+  if (!patientStore.patients.length) return '0.0%';
   const total = patientStore.patients.reduce((sum, p) => sum + (p.adherence || 0), 0);
   return `${(total / patientStore.patients.length).toFixed(1)}%`;
 });
 const symmetricCount = computed(() => {
-  return patientStore.patients.filter(p => (p.symmetry || 0) >= 90).length || 16;
+  return patientStore.patients.filter(p => (p.symmetry || 0) >= 90).length;
 });
 
 const statusTone = { alert: 'warning', critical: 'danger', stable: 'success' };
 
 function viewPatientReport(patientId) {
+  if (!patientId) return;
   analyticsStore.selectPatientReport(patientId);
   router.push({ path: '/reports', query: { patientId } });
 }
@@ -69,7 +70,7 @@ function viewPatientReport(patientId) {
 <template>
   <div class="dashboard">
     <div class="dashboard__stats">
-      <stat-card :label="t('dashboard.stats.monitored')" :value="monitoredCount" suffix="/ 50 cupos"
+      <stat-card :label="t('dashboard.stats.monitored')" :value="monitoredCount" :suffix="t('dashboard.stats.monitored-suffix')"
                  :caption="t('dashboard.stats.monitored-caption')" caption-tone="green"/>
       <stat-card :label="t('dashboard.stats.adherence')" :value="averageAdherence" value-tone="teal" suffix="+5.2%" suffix-tone="green"
                  :caption="t('dashboard.stats.adherence-caption')"/>
@@ -95,7 +96,7 @@ function viewPatientReport(patientId) {
             <p class="alert-row__message">{{ alert.message }}</p>
           </div>
           <div class="alert-row__actions">
-            <pv-button class="btn-light" size="small" :label="t('dashboard.alerts.view-record')" @click="viewPatientReport(alert.patientId || alert.id)"/>
+            <pv-button v-if="alert.patientId" class="btn-light" size="small" :label="t('dashboard.alerts.view-record')" @click="viewPatientReport(alert.patientId)"/>
             <pv-button class="btn-teal" size="small" :label="t('dashboard.alerts.inspect')" @click="router.push('/alerts')"/>
           </div>
         </li>
@@ -190,6 +191,23 @@ function viewPatientReport(patientId) {
 .good { color: var(--pt-green); }
 .link { font-weight: 700; color: var(--pt-teal-strong); }
 .link:hover { text-decoration: underline; }
+.action-btn {
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--pt-teal-strong);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.action-btn:hover {
+  color: var(--pt-navy-700);
+  background: rgba(59, 153, 163, 0.08);
+  text-decoration: underline;
+}
 
 .adherence { display: inline-flex; align-items: center; gap: 0.6rem; }
 .adherence__track { width: 62px; height: 8px; border-radius: 999px; background: #eef1f5; overflow: hidden; }

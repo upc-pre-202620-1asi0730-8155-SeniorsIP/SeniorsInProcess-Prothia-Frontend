@@ -55,6 +55,12 @@ const usePatientStore = defineStore('patients', () => {
         });
     }
 
+    function reset() {
+        patients.value = [];
+        errors.value = [];
+        patientsLoaded.value = false;
+    }
+
     return {
         patients,
         errors,
@@ -63,7 +69,8 @@ const usePatientStore = defineStore('patients', () => {
         getPatientById,
         addPatient,
         updatePatient,
-        deletePatient
+        deletePatient,
+        reset
     };
 });
 

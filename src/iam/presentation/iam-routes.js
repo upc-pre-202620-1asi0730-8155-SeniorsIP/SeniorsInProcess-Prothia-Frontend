@@ -1,8 +1,9 @@
-const signInForm = () => import('./views/sign-in-form.vue')
-const signUpForm = () => import('./views/sign-up-form.vue')
+const loginView = () => import('./views/login-view.vue');
+const registerView = () => import('./views/register-view.vue');
+
 const iamRoutes = [
-    { path: 'sign-in', name: 'iam-sign-in', component: signInForm, meta: { title: 'Sign-In' } },
-    { path: 'sign-up', name: 'iam-sign-up', component: signUpForm, meta: { title: 'Sign-Up' } }
+    { path: 'sign-in', name: 'iam-sign-in', component: loginView, meta: { title: 'Iniciar Sesión', requiresAuth: false, guestOnly: true } },
+    { path: 'sign-up', name: 'iam-sign-up', component: registerView, meta: { title: 'Registro Clínico', requiresAuth: false, guestOnly: true } }
 ];
 
 export default iamRoutes;

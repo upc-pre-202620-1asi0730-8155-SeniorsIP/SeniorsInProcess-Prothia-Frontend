@@ -5,6 +5,7 @@ import { ClinicalMessageAssembler } from "../infrastructure/clinical-message.ass
 import { ClinicalMessage } from "../domain/model/clinical-message.entity.js";
 import { ClinicalTransmission } from "../domain/model/clinical-transmission.entity.js";
 import { ClinicalTransmissionAssembler } from "../infrastructure/clinical-transmission.assembler.js";
+import useIamStore from "../../iam/application/iam.store.js";
 
 const communicationApi = new CommunicationApi();
 
@@ -39,12 +40,13 @@ export const useCommunicationStore = defineStore('communication', () => {
     /**
      * Fetches clinical messages from the backend API.
      *
+     * @param {number|string|null} [patientId=null] - Optional patient filter for clinical professionals.
      * @returns {Promise<ClinicalMessage[]>}
      */
-    async function fetchMessages() {
+    async function fetchMessages(patientId = null) {
         loading.value = true;
         try {
-            const response = await communicationApi.getMessages();
+            const response = await communicationApi.getMessages(patientId);
             messages.value = ClinicalMessageAssembler.toEntitiesFromResponse(response);
             messagesLoaded.value = true;
             return messages.value;
@@ -61,24 +63,30 @@ export const useCommunicationStore = defineStore('communication', () => {
      * Dispatches a new clinical message from the active user into the consultation channel.
      *
      * @param {string} text - Message body content.
-     * @param {string} [senderName='Carlos Mendoza'] - Author display name.
-     * @param {string} [senderRole='Paciente'] - Role title.
+     * @param {string} [senderName] - Author display name (defaults to authenticated IAM user).
+     * @param {string} [senderRole] - Role title (defaults to authenticated IAM role).
      * @param {string} [senderType='user'] - Sender type ('user' | 'therapist' | 'system').
+     * @param {number|string|null} [patientId=null] - Target patient identifier when sent by a clinician.
      * @returns {Promise<ClinicalMessage>} Newly sent message entity.
      */
-    async function sendMessage(text, senderName = 'Carlos Mendoza', senderRole = 'Paciente', senderType = 'user') {
-        const cleanText = text.trim();
+    async function sendMessage(text, senderName = '', senderRole = '', senderType = 'user', patientId = null) {
+        const cleanText = String(text ?? '').trim();
         if (!cleanText) return null;
+
+        const iamStore = useIamStore();
+        const resolvedName = senderName || iamStore.currentFullName || iamStore.currentUsername || 'Usuario';
+        const resolvedRole = senderRole || iamStore.currentRole || 'User';
 
         const newMsgEntity = new ClinicalMessage({
             id: Date.now(),
             sender: senderType,
-            senderName,
-            senderRole,
+            senderName: resolvedName,
+            senderRole: resolvedRole,
             text: cleanText,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             isSystem: senderType === 'system',
-            status: 'sent'
+            status: 'sent',
+            patientId: patientId != null ? Number(patientId) : null
         });
 
         messages.value.push(newMsgEntity);
@@ -150,6 +158,15 @@ export const useCommunicationStore = defineStore('communication', () => {
         return newEntity;
     }
 
+    function reset() {
+        messages.value = [];
+        transmissions.value = [];
+        loading.value = false;
+        messagesLoaded.value = false;
+        transmissionsLoaded.value = false;
+        errors.value = [];
+    }
+
     return {
         messages,
         transmissions,
@@ -163,7 +180,8 @@ export const useCommunicationStore = defineStore('communication', () => {
         sendMessage,
         addSystemNotification,
         fetchTransmissions,
-        transmitReport
+        transmitReport,
+        reset
     };
 });
 

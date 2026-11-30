@@ -29,6 +29,11 @@ export class PrescriptionApi extends BaseApi {
         return this.#exercisesEndpoint.getAll();
     }
 
+    /** @param {{ name: string, focus: string[] }} resource - Exercise payload. @returns {Promise<import('axios').AxiosResponse>} Created exercise. */
+    createExercise(resource) {
+        return this.#exercisesEndpoint.create(resource);
+    }
+
     /** @returns {Promise<import('axios').AxiosResponse>} Prescriptions response. */
     getPrescriptions() {
         return this.#prescriptionsEndpoint.getAll();

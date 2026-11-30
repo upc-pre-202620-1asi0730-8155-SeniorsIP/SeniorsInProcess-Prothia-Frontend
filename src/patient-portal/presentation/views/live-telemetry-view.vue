@@ -4,11 +4,13 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 import { useMonitoringStore } from "../../../monitoring/application/monitoring.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 
 const router = useRouter();
 const toast = useToast();
 const { t } = useI18n();
 const monitoringStore = useMonitoringStore();
+const iamStore = useIamStore();
 
 const isPaused = ref(false);
 const secondsElapsed = ref(14 * 60 + 28); // 14:28 as in screenshot
@@ -44,27 +46,47 @@ function togglePause() {
   });
 }
 
-function finishSession() {
-  monitoringStore.recordGaitSession({
-    id: Date.now(),
-    datetime: 'Hoy ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    duration: formattedTime.value,
-    steps: '1,420',
-    cadence: '98 pasos/min',
-    symmetry: '94% (Excelente)',
-    symmetryType: 'green',
-    alerts: isAnomalyMode.value ? '1 compensación' : '0 incidentes',
-    alertType: isAnomalyMode.value ? 'yellow' : 'green',
-    impact: isAnomalyMode.value ? '1,150 N' : '680 N'
-  });
+async function finishSession() {
+  if (iamStore.currentPatientId == null) {
+    toast.add({
+      severity: 'warn',
+      summary: 'Cuenta sin ficha de paciente vinculada',
+      detail: 'No se pudo registrar la sesión porque la cuenta no tiene un patientId asociado.',
+      life: 4000
+    });
+    return;
+  }
 
-  toast.add({
-    severity: 'success',
-    summary: 'Sesión Finalizada',
-    detail: `Caminata de ${formattedTime.value} guardada con 94% de simetría promedio.`,
-    life: 4000
-  });
-  router.push('/patient/gait-history');
+  try {
+    await monitoringStore.recordGaitSession({
+      id: Date.now(),
+      patientId: iamStore.currentPatientId,
+      datetime: 'Hoy ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      duration: formattedTime.value,
+      steps: '1,420',
+      cadence: '98 pasos/min',
+      symmetry: '94% (Excelente)',
+      symmetryType: 'green',
+      alerts: isAnomalyMode.value ? '1 compensación' : '0 incidentes',
+      alertType: isAnomalyMode.value ? 'yellow' : 'green',
+      impact: isAnomalyMode.value ? '1,150 N' : '680 N'
+    });
+
+    toast.add({
+      severity: 'success',
+      summary: 'Sesión Finalizada',
+      detail: `Caminata de ${formattedTime.value} guardada con 94% de simetría promedio.`,
+      life: 4000
+    });
+    router.push('/patient/gait-history');
+  } catch (error) {
+    toast.add({
+      severity: 'error',
+      summary: 'Error al guardar sesión',
+      detail: error?.userMessage || 'No se pudo registrar la sesión de marcha.',
+      life: 4000
+    });
+  }
 }
 
 function setMode(anomaly) {
@@ -167,10 +189,10 @@ function setMode(anomaly) {
         <div class="posture-stage">
           <svg class="posture-svg" viewBox="0 0 240 280">
             <!-- Center Plumb Line Axis (0° Line) -->
-            <line x1="120" y1="20" x2="120" y2="260" stroke="rgba(255, 255, 255, 0.15)" stroke-dasharray="3,3" />
+            <line x1="120" y1="20" x2="120" y2="260" stroke="#cbd5e1" stroke-dasharray="3,3" />
 
             <!-- Degree Radial Arc Background -->
-            <path d="M 60,60 A 90,90 0 0 1 180,60" fill="none" stroke="rgba(255, 255, 255, 0.1)" stroke-width="1.5" />
+            <path d="M 60,60 A 90,90 0 0 1 180,60" fill="none" stroke="#cbd5e1" stroke-width="1.5" />
             <text x="60" y="52" fill="#64748b" font-size="9" text-anchor="middle">-15°</text>
             <text x="120" y="38" fill="#64748b" font-size="9" text-anchor="middle">0°</text>
             <text x="180" y="52" fill="#64748b" font-size="9" text-anchor="middle">+15°</text>
@@ -366,9 +388,10 @@ function setMode(anomaly) {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1.5rem;
-  background: #082136;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .session-status {
@@ -381,16 +404,16 @@ function setMode(anomaly) {
   font-weight: 800;
   font-size: 0.95rem;
   letter-spacing: 0.04em;
-  color: #ffffff;
+  color: #071c2f;
 }
 
 .live-indicator {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #34d399;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #059669;
   font-size: 0.6875rem;
   font-weight: 800;
   padding: 0.25rem 0.65rem;
@@ -402,30 +425,30 @@ function setMode(anomaly) {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px #34d399;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.45);
 }
 
 .timer-display {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  background: #041322;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   padding: 0.4rem 1.25rem;
   border-radius: 999px;
 }
 
 .timer-label {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .timer-digits {
   font-size: 1.15rem;
   font-weight: 800;
   font-family: monospace;
-  color: #38bdf8;
+  color: #0f766e;
 }
 
 .session-actions {
@@ -435,9 +458,9 @@ function setMode(anomaly) {
 }
 
 .btn-session-pause {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #e2e8f0;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
   font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.5rem 1.1rem;
@@ -447,7 +470,7 @@ function setMode(anomaly) {
 }
 
 .btn-session-pause:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: #f1f5f9;
 }
 
 .btn-session-end {
@@ -477,15 +500,15 @@ function setMode(anomaly) {
 }
 
 .feedback-banner--optimal {
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #ffffff;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
 }
 
 .feedback-banner--warning {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.5);
-  color: #ffffff;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
 }
 
 .banner-icon-box {
@@ -521,24 +544,38 @@ function setMode(anomaly) {
 }
 
 .feedback-banner--optimal .banner-title {
-  color: #34d399;
+  color: #065f46;
 }
 
 .feedback-banner--warning .banner-title {
-  color: #fbbf24;
+  color: #b45309;
 }
 
 .banner-desc {
   margin: 0.25rem 0 0;
   font-size: 0.8125rem;
-  color: #cbd5e1;
   line-height: 1.45;
+}
+
+.feedback-banner--optimal .banner-desc {
+  color: #047857;
+}
+
+.feedback-banner--warning .banner-desc {
+  color: #92400e;
 }
 
 .banner-updated {
   font-size: 0.75rem;
-  color: #94a3b8;
   white-space: nowrap;
+}
+
+.feedback-banner--optimal .banner-updated {
+  color: #0f766e;
+}
+
+.feedback-banner--warning .banner-updated {
+  color: #d97706;
 }
 
 /* Main Grid */
@@ -550,19 +587,20 @@ function setMode(anomaly) {
 
 /* Biomechanical Card */
 .biomechanical-card {
-  background: #071c2f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  transition: border-color 0.25s ease;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
 }
 
 .biomechanical-card--warning {
-  border-color: rgba(245, 158, 11, 0.5);
+  border-color: #f59e0b;
+  background: #fffdf7;
 }
 
 .bio-card__header {
@@ -576,7 +614,7 @@ function setMode(anomaly) {
   font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #38bdf8;
+  color: #0f766e;
 }
 
 .deviation-tag {
@@ -587,15 +625,15 @@ function setMode(anomaly) {
 }
 
 .deviation-tag--optimal {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
 }
 
 .deviation-tag--warning {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fcd34d;
 }
 
 .posture-stage {
@@ -603,7 +641,11 @@ function setMode(anomaly) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1rem 0;
+  padding: 1rem;
+  margin: 0.75rem 0;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 12px;
   position: relative;
 }
 
@@ -620,8 +662,8 @@ function setMode(anomaly) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #041322;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
   margin-top: 0.5rem;
@@ -629,7 +671,7 @@ function setMode(anomaly) {
 
 .readout-label {
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .readout-value {
@@ -638,11 +680,11 @@ function setMode(anomaly) {
 }
 
 .readout-value--optimal {
-  color: #34d399;
+  color: #059669;
 }
 
 .readout-value--warning {
-  color: #fbbf24;
+  color: #d97706;
 }
 
 .bio-card__footer {
@@ -650,7 +692,7 @@ function setMode(anomaly) {
   justify-content: space-between;
   align-items: center;
   padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #f1f5f9;
   font-size: 0.75rem;
 }
 
@@ -658,7 +700,7 @@ function setMode(anomaly) {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  color: #cbd5e1;
+  color: #334155;
   font-weight: 600;
 }
 
@@ -670,7 +712,7 @@ function setMode(anomaly) {
 }
 
 .freq-tag {
-  color: #38bdf8;
+  color: #0f766e;
   font-weight: 700;
 }
 
@@ -682,13 +724,14 @@ function setMode(anomaly) {
 }
 
 .metric-card {
-  background: #071c2f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 1.35rem 1.5rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .metric-card__top {
@@ -701,7 +744,7 @@ function setMode(anomaly) {
   font-size: 0.65625rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .status-pill {
@@ -712,12 +755,13 @@ function setMode(anomaly) {
 }
 
 .status-pill--teal {
-  background: rgba(20, 184, 166, 0.15);
-  color: #2dd4bf;
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #ccfbf1;
 }
 
 .status-pill--plain {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .metric-val-row {
@@ -730,13 +774,13 @@ function setMode(anomaly) {
 .metric-big {
   font-size: 2.25rem;
   font-weight: 800;
-  color: #ffffff;
+  color: #071c2f;
   line-height: 1;
 }
 
 .metric-unit {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #64748b;
   font-weight: 600;
 }
 
@@ -748,7 +792,7 @@ function setMode(anomaly) {
 
 .metric-bar-track {
   height: 6px;
-  background: #041322;
+  background: #f1f5f9;
   border-radius: 999px;
   overflow: hidden;
   margin-top: 1rem;
@@ -782,14 +826,14 @@ function setMode(anomaly) {
 
 .dist-name {
   width: 110px;
-  color: #cbd5e1;
+  color: #334155;
   font-weight: 600;
 }
 
 .dist-track {
   flex: 1;
   height: 6px;
-  background: #041322;
+  background: #f1f5f9;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -810,7 +854,7 @@ function setMode(anomaly) {
   width: 32px;
   text-align: right;
   font-weight: 700;
-  color: #ffffff;
+  color: #071c2f;
 }
 
 /* Simulation Bar */
@@ -818,17 +862,18 @@ function setMode(anomaly) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #071c2f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 0.9rem 1.5rem;
   flex-wrap: wrap;
   gap: 1rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .simulation-title {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: #475569;
   font-weight: 600;
 }
 
@@ -839,9 +884,9 @@ function setMode(anomaly) {
 }
 
 .btn-sim {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #94a3b8;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
   font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.45rem 1rem;
@@ -858,7 +903,7 @@ function setMode(anomaly) {
 
 .btn-sim--anomaly:hover {
   border-color: #d97706;
-  color: #fbbf24;
+  color: #b45309;
 }
 
 .btn-sim--active-anomaly {

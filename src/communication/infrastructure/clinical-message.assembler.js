@@ -24,7 +24,8 @@ export class ClinicalMessageAssembler {
             text: resource.text,
             timestamp: resource.timestamp,
             isSystem: resource.isSystem,
-            status: resource.status || 'delivered'
+            status: resource.status || 'delivered',
+            patientId: resource.patientId ?? null
         });
     }
 
@@ -58,7 +59,8 @@ export class ClinicalMessageAssembler {
             text: message.text,
             timestamp: message.timestamp,
             isSystem: Boolean(message.isSystem),
-            status: message.status || 'delivered'
+            status: message.status || 'delivered',
+            ...(message.patientId != null ? { patientId: Number(message.patientId) } : {})
         };
     }
 }

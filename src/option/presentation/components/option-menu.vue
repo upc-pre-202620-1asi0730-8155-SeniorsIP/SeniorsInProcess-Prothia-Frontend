@@ -3,15 +3,21 @@ import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import useOptionStore from "../../application/option.store.js";
 import useMonitoringStore from "../../../monitoring/application/monitoring.store.js";
+import useIamStore from "../../../iam/application/iam.store.js";
 
 const emit = defineEmits(['navigate']);
 const { t } = useI18n();
 const store = useOptionStore();
 const monitoringStore = useMonitoringStore();
+const iamStore = useIamStore();
 
 onMounted(() => {
-  if (!store.optionsLoaded) store.fetchOptions();
-  if (!monitoringStore.alertsLoaded) monitoringStore.fetchAlerts();
+  if (iamStore.isSignedIn && !store.optionsLoaded) {
+    store.fetchOptions();
+  }
+  if (iamStore.isClinicalProfessional && !monitoringStore.alertsLoaded) {
+    monitoringStore.fetchAlerts();
+  }
 });
 
 const menuOptions = computed(() => {
