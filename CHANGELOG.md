@@ -6,7 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-No unreleased changes yet.
+## [2.2.0] - 2026-11-30
+
+### Added
+- Release documentation covering the complete Prothia frontend platform and its role-based clinical experience.
+- Documented the IAM-managed accounts, clinical messaging, exercise-library, patient-portal, and internationalization capabilities established across the project.
+
+### Changed
+- Updated project release metadata to version 2.2.0.
+- Standardized the changelog structure and release descriptions according to Keep a Changelog and Semantic Versioning conventions.
+
+### Fixed
+- Removed inconsistent and ambiguous wording from existing release notes.
 
 ## [2.1.0] - 2026-11-29
 
@@ -18,7 +29,7 @@ No unreleased changes yet.
 - Full Spanish and English translations for IAM, Account Management, Clinical Messages, and Exercise Library creation.
 
 ### Changed
-- Integrated Axios JWT Bearer interceptors, RBAC Vue Router guards, and Pinia store cache resets on sign-out.
+- Integrated Axios JWT authentication, RBAC Vue Router guards, and Pinia store cache resets on sign-out.
 - Updated monitoring and workshop PUT/PATCH sub-resource API calls to plural REST conventions (`/resolutions`, `/associations`, `/completions`, `/statuses`).
 - Converted the patient live telemetry view to the light clinical theme for visual consistency across portals.
 
@@ -114,3 +125,12 @@ No unreleased changes yet.
 
 ### Removed
 - No removals in the initial public frontend release.
+
+[Unreleased]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v1.0.4...v2.0.0
+[1.0.4]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/upc-pre-202620-1asi0730-8155-SeniorsIP/SeniorsInProcess-Prothia-Frontend/releases/tag/v1.0.1
