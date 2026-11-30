@@ -8,6 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 No unreleased changes yet.
 
+## [2.1.0] - 2026-11-29
+
+### Added
+- Role-based IAM authentication flow with login, clinical self-registration, JWT session rehydration, and access-denied views.
+- Clinical Account Management module (`/accounts`) allowing clinicians to create, enable/disable, inspect, and delete Patient and Technician accounts.
+- Clinical Messages workspace (`/messages`) enabling bidirectional patient-clinician consultation threads.
+- Exercise creation dialog in the Prescription Editor to add new exercises directly to the clinical library.
+- Full Spanish and English translations for IAM, Account Management, Clinical Messages, and Exercise Library creation.
+
+### Changed
+- Integrated Axios JWT Bearer interceptors, RBAC Vue Router guards, and Pinia store cache resets on sign-out.
+- Updated monitoring and workshop PUT/PATCH sub-resource API calls to plural REST conventions (`/resolutions`, `/associations`, `/completions`, `/statuses`).
+- Converted the patient live telemetry view to the light clinical theme for visual consistency across portals.
+
+### Removed
+- Removed the Software License tab, route, and view from the Technician workshop portal.
+
 ## [2.0.0] - 2026-11-12
 
 ### Added
